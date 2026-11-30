@@ -1,10 +1,10 @@
 @database BitSkim.guide
 @author "BitSkim contributors"
-@(c) "BitSkim 0.2 - MIT license; see LICENSE and third-party notices"
+@(c) "BitSkim 0.3 - MIT license; see LICENSE and third-party notices"
 @toc MAIN
-@node MAIN "BitSkim 0.2 - AmigaOS manual"
+@node MAIN "BitSkim 0.3 - AmigaOS manual"
 
-                         @{b}BitSkim 0.2@{ub}
+                         @{b}BitSkim 0.3@{ub}
                  Different generations. Same network.
 
  Disk-backed queues send one file at a time. Browse the whole list
@@ -275,7 +275,7 @@
 
  Open Preferences in the client, or start BitSkimPrefs from SYS:Prefs.
  The editor works without a TCP/IP stack and does not open a listener.
- Its sections are General, Appearance, Network and About.
+ Its sections are General, Appearance, Network, Notifications and About.
 
  GENERAL
    Client name: how this installation is labelled on the LAN. The initial
@@ -314,6 +314,16 @@
  The Help button opens this guide without discarding the current draft.
 
  @{"Themes" link "THEMES"}  @{"Background" link "BACKGROUND"}
+
+ Notifications: Use AmiNotis notifications is enabled by default. Start
+ the optional AmiNotis service separately. Sent/received results, failures,
+ cancellation and skips are grouped for collections. This also works while
+ iconified. Use applies for this session; Save keeps the setting.
+
+ AmiNotis controls quiet/mute and popup behaviour. General's Completion
+ beep is independent. Missing or busy service never blocks file transfers.
+ Notifications contain names/counts, not local paths or raw error text.
+
 @endnode
 
 @node THEMES "Themes and Workbench windows"
@@ -541,7 +551,7 @@
 
 @node SAFETY "Limits and safety"
 
- BitSkim 0.2 transfers are unencrypted. Names, IPs and installation IDs
+ BitSkim 0.3 transfers are unencrypted. Names, IPs and installation IDs
  are not authenticated. Stable-ID checks prevent accidental recipient
  changes; they do not provide cryptographic pairing. Use a trusted LAN
  and do not forward the listening port to the public Internet.
@@ -635,7 +645,7 @@
 
 @node ABOUT "About BitSkim"
 
- BitSkim 0.2 - first public release in preparation.
+ BitSkim 0.3 - first public release in preparation.
  Native interfaces share a small, bounded, nonblocking C transfer engine.
 
  Source repository:

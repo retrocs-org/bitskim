@@ -22,22 +22,23 @@ from zipfile import ZipFile
 
 from build_provenance import ROOT, SOURCE_ROOTS, source_hash, verify, write_json
 
-TARGETS = ('macos', 'windows', 'amiga', 'dos', 'riscos-arm2', 'riscos-strongarm', 'setup', 'dmg', 'windows-legacy', 'atari-sting', 'atari-mintnet', 'atari-mintnet060')
+TARGETS = ('windows16', 'setup-win16', 'macos', 'windows', 'amiga', 'dos', 'riscos-arm2', 'riscos-strongarm', 'setup', 'dmg', 'windows-legacy', 'atari-sting', 'atari-mintnet', 'atari-mintnet060')
 LINUX_ARCHES = ('arm64', 'x86_64')
 TARGETS += tuple('linux-' + arch + suffix for arch in LINUX_ARCHES for suffix in ('', '-cli'))
 REPOSITORY_PACKAGES = frozenset({
-    'BitSkim-0.2-macOS-arm64.zip', 'BitSkim-0.2-macOS-arm64.dmg',
-    'BitSkim-0.2-Windows10-x64.zip', 'BitSkim-0.2-Windows10-x64-Setup.exe',
-    'BitSkim-0.2-AmigaOS.zip', 'BitSkim-0.2.lha', 'BitSkim-0.2-DOS-mTCP.zip',
-    'BitSkim-0.2-RISCOS3-ARM2.zip', 'BitSkim-0.2-RISCOS3-StrongARM.zip',
-    'BitSkim-0.2-Windows-Classic-x86.zip', 'BitSkim-0.2-Atari-TOS-STinG-68000.zip',
-    'BitSkim-0.2-Atari-MiNTNet-68000.zip', 'BitSkim-0.2-Atari-MiNTNet-68060.zip',
-} | {'BitSkim-0.2-Linux-' + kind + arch + '.tar.gz' for arch in LINUX_ARCHES for kind in ('', 'CLI-')})
-LOCAL_ARCHIVES = frozenset({'BitSkim-0.2-source.zip', 'BitSkim-src.tar.gz', 'BitSkim-0.2-website.zip'})
+    'BitSkim-0.3-macOS-arm64.zip', 'BitSkim-0.3-macOS-arm64.dmg',
+    'BitSkim-0.3-Windows10-x64.zip', 'BitSkim-0.3-Windows10-x64-Setup.exe',
+    'BitSkim-0.3-Windows3x-Setup.zip',
+    'BitSkim-0.3-AmigaOS.zip', 'BitSkim-0.3.lha', 'BitSkim-0.3-DOS-mTCP.zip',
+    'BitSkim-0.3-RISCOS3-ARM2.zip', 'BitSkim-0.3-RISCOS3-StrongARM.zip',
+    'BitSkim-0.3-Windows-Classic-x86.zip', 'BitSkim-0.3-Atari-TOS-STinG-68000.zip',
+    'BitSkim-0.3-Atari-MiNTNet-68000.zip', 'BitSkim-0.3-Atari-MiNTNet-68060.zip',
+} | {'BitSkim-0.3-Linux-' + kind + arch + '.tar.gz' for arch in LINUX_ARCHES for kind in ('', 'CLI-')})
+LOCAL_ARCHIVES = frozenset({'BitSkim-0.3-source.zip', 'BitSkim-src.tar.gz', 'BitSkim-0.3-website.zip'})
 DEFAULTS = {'github': 'https://github.com/retrocs-org/bitskim', 'gitlab': '',
             'github_git': 'git@github.com:retrocs-org/bitskim.git', 'gitlab_git': '',
             'notary_profile': 'bitskim', 'uploader': '', 'author': 'BitSkim contributors',
-            'env': {}, 'credentials': {}, 'source_branch': '', 'aminet': False}
+            'env': {}, 'credentials': {}, 'source_branch': '', 'aminet': False, 'aminet_replaces': []}
 
 
 def run(args, root=ROOT, capture=False, env=None, log=None, verbose=False, secrets=()):
@@ -105,7 +106,7 @@ def credential(service, config):
 
 
 def release_tag(tag=None):
-    tag = '0.2' if tag is None else tag
+    tag = '0.3' if tag is None else tag
     if not tag or tag.startswith('-'):
         raise ValueError('Invalid Git release tag')
     check = subprocess.run(['git', 'check-ref-format', 'refs/tags/' + tag], capture_output=True)
@@ -213,7 +214,7 @@ def digest(path):
 
 
 def linux_asset_names():
-    return {'BitSkim-0.2-Linux-'+kind+arch+'.tar.gz'
+    return {'BitSkim-0.3-Linux-'+kind+arch+'.tar.gz'
             for arch in ('arm64','x86_64') for kind in ('','CLI-')}
 
 
@@ -274,7 +275,7 @@ def check_builds(root=ROOT):
     from linux_release import verify_archive
     for arch in ('arm64','x86_64'):
         for cli_only in (False,True):
-            name='BitSkim-0.2-Linux-'+('CLI-' if cli_only else '')+arch+'.tar.gz'
+            name='BitSkim-0.3-Linux-'+('CLI-' if cli_only else '')+arch+'.tar.gz'
             archive=output_dir(root)/name
             if archive.is_file():verify_archive(archive,arch,cli_only,root)
     for target in ('macos', 'dmg'):
@@ -285,7 +286,7 @@ def check_builds(root=ROOT):
 
 
 def check_source_archive(root=ROOT):
-    with ZipFile(output_dir(root) / 'BitSkim-0.2-source.zip') as archive:
+    with ZipFile(output_dir(root) / 'BitSkim-0.3-source.zip') as archive:
         records = json.loads(archive.read('BitSkim/BUILD-PROVENANCE.json'))
         for target in release_targets(root):
             if records.get(target) != verify(target, root):
@@ -306,7 +307,7 @@ def publication_assets(root, full_inventory):
     files = {}
     payloads = {}
     for name, sha in full_inventory.items():
-        if name in ('SHA256SUMS', 'BitSkim-0.2-source.zip', 'BitSkim-src.tar.gz', 'BitSkim-0.2-website.zip'):
+        if name in ('SHA256SUMS', 'BitSkim-0.3-source.zip', 'BitSkim-src.tar.gz', 'BitSkim-0.3-website.zip'):
             continue
         files[name] = sha
         content = (sha + '  ' + name + '\n').encode()
@@ -326,7 +327,7 @@ def verify_publication(root, manifest):
 
 def prepare(config, notes, root=ROOT, tag=None, tag_message=None):
     tag = release_tag(tag)
-    if tag!='0.2':raise ValueError('New release tag must equal VERSION: 0.2 (no v prefix)')
+    if tag!='0.3':raise ValueError('New release tag must equal VERSION: 0.3 (no v prefix)')
     scan(root)
     text=validate_notes(notes.read_text().strip(),root)
     check_builds(root)
@@ -340,7 +341,7 @@ def prepare(config, notes, root=ROOT, tag=None, tag_message=None):
         commit = clean_commit(root)
     except (ValueError, subprocess.CalledProcessError):
         commit = None
-    manifest = {'release_kind': 'stable', 'make_latest': True, 'version': '0.2', 'tag': tag, 'tag_message': tag_message or 'BitSkim ' + tag, 'source_sha256': source_hash(root),
+    manifest = {'release_kind': 'stable', 'make_latest': True, 'version': '0.3', 'tag': tag, 'tag_message': tag_message or 'BitSkim ' + tag, 'source_sha256': source_hash(root),
                 'commit': commit, 'github': config['github'], 'gitlab': config['gitlab'],
                 'github_git': git_destination(config, 'github'), 'gitlab_git': git_destination(config, 'gitlab'),
                 'notes': text, 'files': files, 'inventory': full_inventory}
@@ -360,7 +361,7 @@ def prepare(config, notes, root=ROOT, tag=None, tag_message=None):
     if config.get('aminet'):
         if not config.get('uploader'):raise ValueError('Set the public Aminet uploader contact')
         from aminet_release import prepare as aminet_prepare
-        aminet_prepare(config['uploader'], config['author'], root)
+        aminet_prepare(config['uploader'], config['author'], root, replaces=config.get('aminet_replaces',[]))
     print('Prepared ' + str(path) + (' (no Git commit; publishing is blocked)' if commit is None else ''))
     return manifest
 
@@ -374,7 +375,7 @@ class API:
         host = host or self.host
         if host not in (self.host, 'uploads.github.com' if self.github else self.host):
             raise ValueError('Untrusted API upload host')
-        headers = {'User-Agent': 'BitSkim-release/0.2', 'Accept': 'application/json'}
+        headers = {'User-Agent': 'BitSkim-release/0.3', 'Accept': 'application/json'}
         headers['Authorization' if self.github else 'PRIVATE-TOKEN'] = ('Bearer ' if self.github else '') + self.token
         data = json.dumps(body).encode() if body is not None else None
         if data is not None:
@@ -509,7 +510,10 @@ def publish_repository(service, manifest, api, root=ROOT, assets_dir=None, prefl
         api.request('PATCH', base + '/releases/' + str(release['id']), {'draft': False, 'prerelease': False, 'make_latest': 'true'})
         latest=api.request('GET',base+'/releases/latest')
         if not latest or latest.get('tag_name')!=tag or latest.get('draft') or latest.get('prerelease'):raise ValueError('GitHub latest normal release verification failed')
-        return release['html_url']
+        expected_url='https://github.com/'+project+'/releases/tag/'+encoded_tag
+        if latest.get('id')!=release['id'] or latest.get('html_url')!=expected_url:
+            raise ValueError('GitHub final release URL/identity verification failed')
+        return latest['html_url']
     links=[];packages=[]
     for name,sha in manifest['files'].items():
         if digest(assets_dir/name)!=sha:raise ValueError('Local asset changed during publication: '+name)
@@ -547,7 +551,7 @@ def publish(services, confirmed=False, root=ROOT, config=None, tag=None, tag_mes
     manifest = json.loads(path.read_text())
     if tag_message is not None and tag_message != manifest.get('tag_message', 'BitSkim ' + manifest['tag']):
         raise ValueError('Tag message differs from the prepared manifest; prepare again with --tag-message')
-    if release_tag(manifest['tag']) != manifest['tag'] or manifest['version'] != '0.2' or (tag is not None and release_tag(tag) != manifest['tag']):
+    if release_tag(manifest['tag']) != manifest['tag'] or manifest['version'] != '0.3' or (tag is not None and release_tag(tag) != manifest['tag']):
         raise ValueError('Version/tag mismatch')
     if clean_commit(root) != manifest['commit'] or source_hash(root) != manifest['source_sha256']:
         raise ValueError('Source/commit changed; build and prepare again')
@@ -636,15 +640,15 @@ def build(config, root=ROOT, plan=False, verbose=False):
                 ['./scripts/build-windows.sh'], ['./scripts/build-amiga.sh'],
                 [py, 'scripts/build-dos.py'], ['./scripts/build-riscos.sh'],
                 ['./scripts/build-atari.sh'], ['./scripts/build-windows-legacy.sh'],
-                ['./scripts/build-windows-installer.sh'], [py, 'scripts/build-macos-dmg.py'],
+                ['./scripts/build-windows-installer.sh'], [py, 'scripts/build-windows16-installer.py', '--no-stage'], [py, 'scripts/build-macos-dmg.py'],
                 [py, 'scripts/notarize-macos.py', 'dmg', '--profile', config['notary_profile']],
                 [py, 'scripts/check-macos-dmg.py', '--require-notarization'],
                 [py, 'scripts/package.py'], [py, 'scripts/check-release-site.py']]
     if not env.get('BITSKIM_LINUX_INSTANCE'):
-        raise ValueError('Set BITSKIM_LINUX_INSTANCE; a full 0.2 release requires Linux arm64 and x86_64 desktop/CLI packages')
+        raise ValueError('Set BITSKIM_LINUX_INSTANCE; a full 0.3 release requires Linux arm64 and x86_64 desktop/CLI packages')
     arches = env.get('BITSKIM_LINUX_ARCHES', ','.join(LINUX_ARCHES)).split(',')
     if len(arches) != len(LINUX_ARCHES) or set(arches) != set(LINUX_ARCHES):
-        raise ValueError('A full 0.2 release requires BITSKIM_LINUX_ARCHES=arm64,x86_64; use the standalone Linux build scripts for individual targets')
+        raise ValueError('A full 0.3 release requires BITSKIM_LINUX_ARCHES=arm64,x86_64; use the standalone Linux build scripts for individual targets')
     position = next(i for i,c in enumerate(commands) if 'scripts/package.py' in c)
     commands[position:position] = [[py, 'scripts/build-linux-lima.py', '--instance', env['BITSKIM_LINUX_INSTANCE'], '--arch', arch, '--test'] for arch in arches]
     if env.get('AMIGA_DEV_BIN') or (root / 'work/amiga-dev-bin.txt').exists():
@@ -695,7 +699,7 @@ def prepare_aminet(config,root=ROOT,tag=None):
     changelog=run(['git','show',manifest['commit']+':CHANGELOG.MD'],root,True)
     with tempfile.TemporaryDirectory() as temp:
         documentation=Path(temp);(documentation/'CHANGELOG.MD').write_text(changelog)
-        text=readme(config['uploader'],config.get('author','BitSkim contributors'),documentation,version,manifest['tag'])
+        text=readme(config['uploader'],config.get('author','BitSkim contributors'),documentation,version,manifest['tag'],replaces=config.get('aminet_replaces',[]))
     folder.mkdir(parents=True);shutil.copy2(archive,folder/ARCHIVE);(folder/README).write_text(text,encoding='ascii')
     write_json(folder/'submission.json',{'version':version,'tag':manifest['tag'],'published_manifest_sha256':fingerprint,'host':HOST,'directory':'/new','uploader':config['uploader'],'category':CATEGORY,'source_sha256':manifest['source_sha256'],'files':{name:digest(folder/name) for name in (ARCHIVE,README)}})
     print('Prepared '+str(folder)+'; review bitskim.readme before explicit upload')
@@ -723,7 +727,7 @@ def main():
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--commit-message', help='Message for the first local commit with source --init')
     p.add_argument('--tag-message', help='Annotation for a newly created release tag')
-    p.add_argument('--tag', help='Exact release tag, e.g. 0.2; default 0.2')
+    p.add_argument('--tag', help='Exact release tag, e.g. 0.3; default 0.3')
     a = p.parse_args()
     if a.output is not None:select_output(ROOT,a.output)
     if a.verbose and a.action!='build':p.error('--verbose is for build only')

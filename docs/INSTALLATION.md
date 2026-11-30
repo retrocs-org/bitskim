@@ -1,4 +1,4 @@
-# Installing BitSkim 0.2
+# Installing BitSkim 0.3
 
 Repository: https://github.com/retrocs-org/bitskim
 Website: https://bitskim.retrocs.org
@@ -35,19 +35,19 @@ Keep the unpacked package for maintenance. Uninstall removes known executables/s
 
 ## Windows 10 x64 and newer
 
-Run **BitSkim-0.2-Windows10-x64-Setup.exe**. It installs for all users, normally in `%ProgramFiles%\BitSkim`, creates Start Menu shortcuts and registers in Installed Apps. A desktop shortcut is optional. Administrator approval is requested for installation/removal. The app runs without elevation and stores each user’s settings in `%APPDATA%\BitSkim\preferences.ini`. Close BitSkim using Quit in its tray menu before installing, updating or removing. No login item or firewall rule is installed. Launch BitSkim from the finish page or Start Menu and allow network access if Windows asks.
+Run **BitSkim-0.3-Windows10-x64-Setup.exe**. It installs for all users, normally in `%ProgramFiles%\BitSkim`, creates Start Menu shortcuts and registers in Installed Apps. A desktop shortcut is optional. Administrator approval is requested for installation/removal. The app runs without elevation and stores each user’s settings in `%APPDATA%\BitSkim\preferences.ini`. Close BitSkim using Quit in its tray menu before installing, updating or removing. No login item or firewall rule is installed. Launch BitSkim from the finish page or Start Menu and allow network access if Windows asks.
 
 Use Installed Apps or **Uninstall BitSkim** in the Start Menu to remove it. The uninstaller removes only its known files and shortcuts; `%APPDATA%\BitSkim\preferences.ini`, received files and unknown installation-folder files are preserved. The portable ZIP remains available for users who do not want installation. The setup executable and app are unsigned; Windows may show a publisher/reputation prompt. Code signing remains a release task.
 
 ## macOS / Apple silicon
 
-Open **BitSkim-0.2-macOS-arm64.dmg** and drag **BitSkim.app** onto the **Applications** shortcut. Once copying finishes, eject the image and launch BitSkim from Applications. Quit the running app before replacing it with an update. If you previously pinned a different copy in the Dock, launch the installed copy and update that Dock shortcut.
+Open **BitSkim-0.3-macOS-arm64.dmg** and drag **BitSkim.app** onto the **Applications** shortcut. Once copying finishes, eject the image and launch BitSkim from Applications. Quit the running app before replacing it with an update. If you previously pinned a different copy in the Dock, launch the installed copy and update that Dock shortcut.
 
 macOS 13 or later is required. The public Mac release app and DMG are Developer ID signed and notarized, with stapled tickets. Local developer builds may instead be ad-hoc signed. Fresh-machine and older-macOS compatibility remain separate checks. The DMG does not register a login item or change permissions/firewall settings. To remove the app, quit it and move it from Applications to the Trash. Preferences and received files remain. The ZIP is still supplied as an alternative.
 
 ## Linux desktop and CLI
 
-Extract the matching `BitSkim-0.2-Linux-arm64.tar.gz` or `BitSkim-0.2-Linux-x86_64.tar.gz` archive. Run `bin/bitskim` or `bin/bitskim-cli --help` from the extracted directory, or install with `./install.sh "$HOME/.local"` (`sudo ./install.sh /usr/local` for all users). Separate `Linux-CLI-ARCH.tar.gz` archives omit the desktop. Downloads become available when their assets are published; local builds use the same layout.
+Extract the matching `BitSkim-0.3-Linux-arm64.tar.gz` or `BitSkim-0.3-Linux-x86_64.tar.gz` archive. Run `bin/bitskim` or `bin/bitskim-cli --help` from the extracted directory, or install with `./install.sh "$HOME/.local"` (`sudo ./install.sh /usr/local` for all users). Separate `Linux-CLI-ARCH.tar.gz` archives omit the desktop. Downloads become available when their assets are published; local builds use the same layout.
 
 These are dynamically linked Linux binaries built against Ubuntu 24.04 libraries: the desktop needs GTK 4.12+, GLib/GIO and OpenSSL 3; the CLI needs GLib/GIO and OpenSSL 3 without a display. See [LINUX.md](LINUX.md) for exact dependencies, settings/state locations, simultaneous profiles, removal and distribution limits. Received files and private user state are preserved when replacing installed binaries.
 
@@ -73,11 +73,11 @@ The Amiga package includes `BitSkim.guide`, a linked AmigaGuide manual. Double-c
 
 ## One-command Amiga release
 
-`./scripts/release-amiga.sh` compiles and packages the Amiga distribution into `outputs/BitSkim-0.2.lha`, the matching `BitSkim-0.2-AmigaOS.zip`, `BitSkim-0.2.lha.sha256` and updated SHA256SUMS. Use `AMIGA_CC=/path/to/m68k-amigaos-gcc` to select a compiler. `LHA` selects a LHa-for-UNIX writer; absent one, a pinned/checksummed upstream build is installed under `~/Development/tools/amiga/lha` (see AMIGA.md for prerequisites). An installed Lhasa reader alone cannot create archives.
+`./scripts/release-amiga.sh` compiles and packages the Amiga distribution into `outputs/BitSkim-0.3.lha`, the matching `BitSkim-0.3-AmigaOS.zip`, `BitSkim-0.3.lha.sha256` and updated SHA256SUMS. Use `AMIGA_CC=/path/to/m68k-amigaos-gcc` to select a compiler. `LHA` selects a LHa-for-UNIX writer; absent one, a pinned/checksummed upstream build is installed under `~/Development/tools/amiga/lha` (see AMIGA.md for prerequisites). An installed Lhasa reader alone cannot create archives.
 
 Amiga packages use generic level-0 headers and LH5 compression (or stored entries where appropriate). Packaging normalizes filename separators to `/` and recalculates each changed header checksum before extraction checks. This avoids the level-0 `0xFF` path-handling mismatch seen with OLHa 0.4.4, without changing compressed contents, file CRCs or dates. The exact native Amiga OLHa binary test remains pending; see VALIDATION.md for the host test scope.
 
-On Amiga, extract the complete LHA with a compatible LhA tool (for example `lha x BitSkim-0.2.lha RAM:`), keeping `BitSkim.info` beside the extracted `BitSkim` drawer. Open the drawer and run Install. The release script changes no system configuration, performs no guest installation and does not publish a release. It retains version 0.2.
+On Amiga, extract the complete LHA with a compatible LhA tool (for example `lha x BitSkim-0.3.lha RAM:`), keeping `BitSkim.info` beside the extracted `BitSkim` drawer. Open the drawer and run Install. The release script changes no system configuration, performs no guest installation and does not publish a release. It retains version 0.2.
 
 The distribution drawer icon stores an explicit icons-only/icon-view preference. Keep the outer BitSkim.info beside the extracted BitSkim drawer to apply it. Workbench shows entries with associated .info files by default; helpers, licenses and installation assets remain in the archive and can be viewed with Show All Files. An already-open drawer or a previously retained/snapshotted icon may keep the user's existing view until the new drawer icon is used.
 

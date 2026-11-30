@@ -1,4 +1,4 @@
-# RISC OS 3.x experimental port — BitSkim 0.2
+# RISC OS 3.x experimental port — BitSkim 0.3
 
 Project repository: [retrocs-org/bitskim](https://github.com/retrocs-org/bitskim). Website: [bitskim.retrocs.org](https://bitskim.retrocs.org).
 
@@ -14,7 +14,7 @@ Choose the appropriate archive, extract using a RISC OS-aware ZIP utility that p
 
 Select a peer and drop one existing disc file from the Filer into the main window, or type a full native path in **Send path** and press **Send file**. Alternatively enter an IPv4 address with optional :port. Discovery uses UDP 46440; transfers use TCP 46440. Directories and application-generated scrap/RAM transfers are not implemented. There is no separate native file-picker dialog in this initial port.
 
-Incoming offers show the original filename and an editable full native save path. Accept or decline them. FileCore-compatible proposed leafnames are shortened to ten Latin-1 characters; dots become native slashes. Collisions get a short numeric suffix. Names containing characters outside Latin-1 are declined, with a request to rename on the sender. Edit the proposed path if the shortened name is unsuitable. File contents are preserved; RISC OS filetypes/load/exec metadata are not transferred.
+Incoming offers show the original filename and an editable full native save path. Accept or decline them. FileCore-compatible proposed leafnames are shortened to ten Latin-1 characters; dots become native slashes. Collisions get a short numeric suffix. Names containing characters outside Latin-1 are declined, with a request to rename on the sender. Edit the proposed path if the shortened name is unsuitable. File contents are preserved. With preservation enabled on both clients, the negotiated retro metadata extension carries the RISC OS filetype and optional file modification date; arbitrary load/exec addresses are not transferred. See [TRANSFERS.md](TRANSFERS.md#preserve-file-modification-dates). Native metadata restoration remains unvalidated on RISC OS.
 
 Preferences are saved as **Choices inside !BitSkim**, including the persistent peer ID. Install on writable storage, save Preferences and avoid copying an already-configured application to another machine without removing its Choices file. The default incoming folder is **<Wimp$ScrapDir>**: choose a persistent folder before using unattended auto-accept. Always ask takes precedence over auto-accept.
 
@@ -44,7 +44,7 @@ For a configured SDK, the normal sequence is configure, make setup, build the C 
 
 The script builds both CPU variants on every invocation. Outputs are `build/riscos/arm2/!BitSkim/` and `build/riscos/strongarm/!BitSkim/`, with `main.o`, `bitskim.o`, `platform.o` and `riscos-file.o` alongside each application. It preserves the committed !Run/!Boot/!Sprites files and normalizes a compiler-produced !RunImage,ff8 filename to !RunImage.
 
-Building an AIF image does not attach the native filetype to an ordinary host filesystem file. Use the project's ZIP packaging to add Acorn filetype metadata. After building both RISC OS variants and refreshing the Amiga/source release, run `python3 scripts/package-riscos.py` with `RISCOS_SDK_SOURCE=/path/to/gccsdk295.tar.gz` if needed. This standalone packager does not require rebuilding unrelated clients. The combined `scripts/package.py` also uses the same RISC OS writer. It produces `outputs/BitSkim-0.2-RISCOS3-ARM2.zip` and `outputs/BitSkim-0.2-RISCOS3-StrongARM.zip`, including notices, source/relink material and build records. See [BUILDING.md](BUILDING.md) for optional-target freshness checks.
+Building an AIF image does not attach the native filetype to an ordinary host filesystem file. Use the project's ZIP packaging to add Acorn filetype metadata. After building both RISC OS variants and refreshing the Amiga/source release, run `python3 scripts/package-riscos.py` with `RISCOS_SDK_SOURCE=/path/to/gccsdk295.tar.gz` if needed. This standalone packager does not require rebuilding unrelated clients. The combined `scripts/package.py` also uses the same RISC OS writer. It produces `outputs/BitSkim-0.3-RISCOS3-ARM2.zip` and `outputs/BitSkim-0.3-RISCOS3-StrongARM.zip`, including notices, source/relink material and build records. See [BUILDING.md](BUILDING.md) for optional-target freshness checks.
 
 ### Source and relinking contents
 

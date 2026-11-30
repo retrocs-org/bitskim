@@ -108,7 +108,12 @@ typedef struct {unsigned long rate,credit,stamp,fraction;} BSBucket;
 typedef struct BSFolders BSFolders;
 struct BSState;
 struct BSRetainedReview;
+struct BSPreflight;
+struct BSFavorites;
+static void preflight_clear(BSClient *);
+static int preflight_accepts(BSClient *,const char *,int);
 struct BSClient {
+    struct BSPreflight *preflight;struct BSFavorites *favorites;
     struct BSRetainedReview *retained;unsigned long retained_counter;
     struct BSState *saved_state;
     unsigned long issued_expires;unsigned char issued_token[16];
@@ -116,8 +121,8 @@ struct BSClient {
     int metadata_enabled,metadata_sent,metadata_received,metadata_outcome;unsigned char metadata[184];
     int mtime_sent,mtime_received,mtime_outcome;unsigned long source_mtime,received_mtime;int source_mtime_valid;
     BSFolders *folders;
-    BSSocket check_socket;int check_pending;unsigned long check_start;
-    char check_result[160],check_local[48];
+    BSSocket check_socket;int check_pending,check_state;unsigned long check_start;
+    char check_result[160],check_local[48],check_target[64];
     BSConfig config; BSCallback callback; void *context;
     BSSocket listener,udp,sock; int state,got_hello,discovery_paused;
     unsigned long discovery_sent,discovery_received,discovery_last;
@@ -193,6 +198,7 @@ static void put16(unsigned char *p,unsigned short v) { p[0]=(unsigned char)(v>>8
 #include "folders.h"
 static void notify(BSClient *,BSEvent);
 #include "netcheck.h"
+#include "favorites.h"
 static void history_record(BSClient *c);
 static int metadata_companion(const char *path);
 static void state_mark(BSClient *);
@@ -484,7 +490,7 @@ static BSClient *create_client(const BSConfig *config,BSCallback cb,void *contex
 }
 BSClient *bs_create(const BSConfig *config,BSCallback cb,void *context) { return create_client(config,cb,context,0); }
 BSClient *bs_create_manual(const BSConfig *config,BSCallback cb,void *context) { return create_client(config,cb,context,1); }
-void bs_destroy(BSClient *c) { int i; if(!c) return;bs_retained_close(c);state_close(c);if(c->check_pending)bsp_close(c->check_socket);retry_free(c);if(c->run_file)fclose(c->run_file);if(c->incoming_results)fclose(c->incoming_results);tree_scan_free(c); if(c->queue_file)fclose(c->queue_file);batch_free(c->queue_batch);batch_free(c->in_batch);batch_revoke(c); cleanup_transfer(c); for(i=0;i<LINGER_MAX;i++) if(c->linger[i]!=BS_INVALID_SOCKET) bsp_close(c->linger[i]); if(c->listener!=BS_INVALID_SOCKET) bsp_close(c->listener); if(c->udp!=BS_INVALID_SOCKET) bsp_close(c->udp);
+void bs_destroy(BSClient *c) { int i; if(!c) return;preflight_clear(c);free(c->favorites);bs_retained_close(c);state_close(c);if(c->check_pending)bsp_close(c->check_socket);retry_free(c);if(c->run_file)fclose(c->run_file);if(c->incoming_results)fclose(c->incoming_results);tree_scan_free(c); if(c->queue_file)fclose(c->queue_file);batch_free(c->queue_batch);batch_free(c->in_batch);batch_revoke(c); cleanup_transfer(c); for(i=0;i<LINGER_MAX;i++) if(c->linger[i]!=BS_INVALID_SOCKET) bsp_close(c->linger[i]); if(c->listener!=BS_INVALID_SOCKET) bsp_close(c->listener); if(c->udp!=BS_INVALID_SOCKET) bsp_close(c->udp);
 #ifdef BS_OPENSSL
     OPENSSL_cleanse(c->pairing_key,32);
 #endif
@@ -603,7 +609,7 @@ int bs_send_peer_address(BSClient *c,const char *id,const char *address,unsigned
     if(!id || strlen(id)!=32 || !address || strlen(address)>=48){set_error(c,BS_ERR_PROTOCOL,"Invalid peer endpoint");return 0;}
     copystr(identity,id,sizeof identity);copystr(ip,address,sizeof ip);if(!port)port=BS_PORT;
     for(i=0;i<c->peer_count;i++)if(!strcmp(c->peers[i].id,identity) && !strcmp(c->peers[i].address,ip) && c->peers[i].port==port){found=1;break;}
-    if(!found){set_error(c,BS_ERR_NETWORK,"Selected peer address is unavailable; refresh and try again");return 0;}
+    if(!found && !favorite_matches(c,identity,ip,port)){set_error(c,BS_ERR_NETWORK,"Selected peer address is unavailable; refresh and try again");return 0;}
     if(!bs_send(c,ip,port,path))return 0;
     copystr(c->expected_id,identity,sizeof c->expected_id);return 1;
 }
@@ -669,6 +675,7 @@ void bs_cancel(BSClient *c) {
 
 #include "storage.h"
 #include "batch.h"
+#include "preflight.h"
 static void begin_offer(BSClient *c) {
     int len;unsigned char offer[270];
     if(c->status.incoming)return;
@@ -1053,6 +1060,7 @@ static void tick(BSClient *c) {
 #include "queue.h"
 void bs_tick(BSClient *c) {
     tick(c);
+    preflight_tick(c);
     queue_tick(c);
     bs_retained_step(c);
     state_tick(c);
@@ -1062,6 +1070,7 @@ void bs_tick(BSClient *c) {
 /* Work that can proceed without waiting for a socket: file reads to queue,
    a drained CLOSING writer, or a complete frame left over from the last budget. */
 static int immediate_work(const BSClient *c) {
+    if(c->preflight && !c->preflight->progress.complete)return 1;
     if(c->retry || c->state==VERIFY_DISK || c->state==TREE_PREPARE)return 1;
     if(c->state==IDLE && c->queue_count && !c->queue_paused)return 1;
 #ifdef BS_OPENSSL
@@ -1146,6 +1155,7 @@ int bs_security_configure(BSClient *c,int mode,const char *key) {
 unsigned bs_peer_features(const BSClient *c,const char *id) {int i;unsigned flags=0;if(!c || !id)return 0;for(i=0;i<c->peer_count;i++)if(!strcmp(c->peers[i].id,id))flags|=c->peer_features[i];return flags;}
 
 #include "activity.h"
+#include "support.h"
 
 #include "trust.h"
 

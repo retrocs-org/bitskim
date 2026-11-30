@@ -81,3 +81,10 @@ Android uses ZXing Android Embedded 4.3.0 (Journey Mobile, contributors) and ZXi
 ## Linux system libraries
 
 Linux desktop and CLI binaries dynamically link distribution-provided GLib/GIO and OpenSSL; the desktop additionally uses GTK 4 and its system dependencies. Those libraries are not copied into the BitSkim archives. Their distribution packages retain their own licenses (including LGPL terms for GTK/GLib and Apache-2.0 for OpenSSL 3). Linux desktop QR generation uses the existing bundled Nayuki QR Code generator, with the notice in assets/licenses/QRCODEGEN-LICENSE included in each Linux package. The BitSkim code remains MIT licensed.
+
+
+## Classic PowerPC Mac prototype
+
+The source-only PowerPC Mac OS 8/9 prototype is built with pinned [Retro68](https://github.com/autc04/Retro68) and the open [Multiversal Interfaces](https://github.com/autc04/multiversal). Multiversal is Copyright 2019 Wolfgang Thaller, under the MIT license reproduced in `assets/licenses/MULTIVERSAL-MIT` and in the prototype ZIP. No proprietary Apple SDK is bundled.
+
+Retro68's libretro runtime is GPLv3-or-later with the GCC Runtime Library Exception 3.1. The prototype package includes `Retro68-COPYING.txt` and `Retro68-COPYING.RUNTIME.txt` from the pinned toolchain source. These runtime terms do not relicense BitSkim-owned source. Native Mac OS system libraries remain governed by their respective terms and are not distributed with the prototype. The build script packages the MacBinary application and disk image separately from normal release assets; native validation remains pending.

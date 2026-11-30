@@ -38,7 +38,7 @@ class LinuxClients(unittest.TestCase):
  def finish(self,p):
   out,err=p.communicate(timeout=25);self.assertEqual(p.returncode,0,out+err);return [json.loads(line) for line in out.splitlines() if line.startswith('{')]
  def test_version_and_help_do_not_create_profile(self):
-  profile=self.root/'unused';p=subprocess.run(RUNNER+[str(BIN/'bitskim-cli'),'--profile',str(profile),'--version'],capture_output=True,text=True);self.assertEqual(p.returncode,0);self.assertIn('0.2',p.stdout);self.assertFalse(profile.exists())
+  profile=self.root/'unused';p=subprocess.run(RUNNER+[str(BIN/'bitskim-cli'),'--profile',str(profile),'--version'],capture_output=True,text=True);self.assertEqual(p.returncode,0);self.assertIn('0.3',p.stdout);self.assertFalse(profile.exists())
   p=subprocess.run(RUNNER+[str(BIN/'bitskim-cli'),'--help'],capture_output=True,text=True);self.assertEqual(p.returncode,0);self.assertIn('receive',p.stdout)
  def test_unicode_and_empty_payload_with_tls_verification(self):
   for index,data in enumerate([b'',os.urandom(300001)]):

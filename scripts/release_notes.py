@@ -3,7 +3,7 @@ import re,unicodedata
 from pathlib import Path
 GROUPS=('Features','Enhancements','Bugs')
 
-def version_changes(root,version='0.2'):
+def version_changes(root,version='0.3'):
     text=(Path(root)/'CHANGELOG.MD').read_text();match=re.search(r'^## '+re.escape(version)+r'(?:[ \t].*)?$',text,re.M)
     if not match:raise ValueError('Missing current version in CHANGELOG.MD')
     section=text[match.end():];section=re.split(r'^## ',section,1,flags=re.M)[0]
@@ -24,10 +24,10 @@ def version_changes(root,version='0.2'):
     if version!='0.1' and any(not result[name] for name in GROUPS):raise ValueError('Every current-version changelog group needs entries')
     return result
 
-def markdown_changes(root,version='0.2'):
+def markdown_changes(root,version='0.3'):
     return '\n\n'.join('#### '+name+'\n\n'+'\n'.join('- '+item for item in items) for name,items in version_changes(root,version).items())
 
-def validate_notes(text,root,version='0.2'):
+def validate_notes(text,root,version='0.3'):
     if not text.startswith('# BitSkim '+version+'\n'):raise ValueError('Release notes must start with the current BitSkim version')
     if re.search(r'(?i)in development|TODO|TBD|placeholder',text):raise ValueError('Finish release notes before preparing publication')
     for heading in ('Features','Installation','Source and Licence','Version Changelog'):

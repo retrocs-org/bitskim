@@ -1,4 +1,4 @@
-# Amiga preferences and ARexx — BitSkim 0.2
+# Amiga preferences and ARexx — BitSkim 0.3
 
 Project repository: [retrocs-org/bitskim](https://github.com/retrocs-org/bitskim). Website: [bitskim.retrocs.org](https://bitskim.retrocs.org).
 

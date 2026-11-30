@@ -1,4 +1,4 @@
-# BitSkim protocol 1 (application release 0.2)
+# BitSkim protocol 1 (application release 0.3)
 
 Implemented by `core/bitskim.c`. All multibyte wire integers are unsigned, big-endian. Do not serialize native C structures. TCP is a byte stream: reads and writes may be partial. One connection carries one offer and one file, then closes.
 
@@ -216,7 +216,7 @@ intermediary. Force prevents plaintext, not impersonation. Prefer permits
 unauthenticated downgrade to retain retro interoperability.
 
 With a configured 64-hex key, use the existing TLS 1.3 external PSK identity
-BitSkim-0.2 and 32 key bytes. No certificate fallback is allowed for a paired
+BitSkim-0.3 and 32 key bytes. No certificate fallback is allowed for a paired
 connection. Matching keys authenticate group membership, not names/IDs. Key
 creation uses RAND_bytes. No early data, tickets or session cache are enabled.
 The custom BIO retains native socket width and nonblocking I/O. Old TLS peers

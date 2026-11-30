@@ -1,4 +1,4 @@
-# Android client — experimental 0.2
+# Android client — experimental 0.3
 
 The Android client uses BitSkim's shared transfer engine with a native Java interface. It is a development client, with no public Android release yet. A 64-bit Android 8.0/API 26 or later device is required; arm64 is the default build. No 32-bit Android target is provided.
 
@@ -14,7 +14,7 @@ python3 scripts/bootstrap-android.py --install-sdk
 
 Run from the source root. The bootstrap installs Google's official Android tools/SDK/NDK and a pinned Gradle distribution. The first build compiles pinned OpenSSL 3.5.9. Downloads and custom-built dependencies live in `~/Development/tools/android`, outside Git; no repository credentials are needed. The current Android CLI replaces the deprecated `sdkmanager --licenses` workflow.
 
-Output: `build/android/BitSkim-0.2-Android-debug.apk`. The app is signed with an external development key at `~/Development/tools/android/debug.keystore`. This is a development APK, not a production-signed store release. Keep that key to update existing local installations. Build outputs stay inside the checkout's ignored `build/android` directory.
+Output: `build/android/BitSkim-0.3-Android-debug.apk`. The app is signed with an external development key at `~/Development/tools/android/debug.keystore`. This is a development APK, not a production-signed store release. Keep that key to update existing local installations. Build outputs stay inside the checkout's ignored `build/android` directory.
 
 The build checks version metadata, local network permission, required resources, APK signature, native architecture and 16 KiB page alignment. Use `BITSKIM_ANDROID_TOOLS` to choose another shared tools directory; `ANDROID_SDK_ROOT` and `JAVA_HOME` can select existing external installations. Automatic SDK bootstrap currently supports Apple silicon macOS. Other hosts need externally installed matching SDK/NDK, Gradle and JDK; they have not been validated.
 
@@ -84,8 +84,10 @@ Provider imports preserve an available original regular-file modification date a
 
 ## Build identity and retained partial files
 
-About/Settings and Diagnostics display the source build fingerprint alongside version 0.2. It identifies the source contents, including uncommitted edits, independently of checkout path or Git history. Direct compiler invocations that omit the generated identity header are explicitly labeled as unidentified. Regenerate builds with the supplied scripts after source changes. Different target configurations may share a source ID; it is not a binary checksum.
+About/Settings and Diagnostics display the source build fingerprint alongside version 0.3. It identifies the source contents, including uncommitted edits, independently of checkout path or Git history. Direct compiler invocations that omit the generated identity header are explicitly labeled as unidentified. Regenerate builds with the supplied scripts after source changes. Different target configurations may share a source ID; it is not a binary checksum.
 
 Open **Retained partial files** from Settings/Preferences or Linux Transfer tools. Desktop clients let you choose a receive folder; mobile clients review Received. The bounded scan lists recognized checkpoint pairs and their disk usage. Review every listed entry, then confirm **Remove reviewed partials** to discard that resume progress. Completed files, unrecognized files, links and changed/locked checkpoints are kept. Older unmarked checkpoints and volumes that cannot store the local marker are excluded from cleanup; they remain usable for resume. Transfers or queued work prevent cleanup; any intervening transfer requires another scan. Closing the review stops further cleanup. A limit notice means only the listed files were reviewed; other files are kept.
 
 During folder recovery, progress distinguishes checking existing content from transferring remaining data, with counts for verified, resumed, received and remaining files. Hashing bytes are shown as checked bytes, not network payload.
+
+Physical provider and lifecycle acceptance uses the synthetic fixture kit and per-device result matrix in [MOBILE-DEVICE-REVIEW.md](MOBILE-DEVICE-REVIEW.md). As of 30 November 2026, no physical device is available and these checks remain pending.

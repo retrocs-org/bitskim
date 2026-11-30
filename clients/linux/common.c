@@ -67,6 +67,7 @@ gboolean linux_open(LinuxClient *app,const LinuxOptions *options,int receiving,G
     if(!bs_trust_configure(app->engine,path)||!bs_security_configure(app->engine,app->security,"")){failure(error,"Cannot initialize the saved TLS device identity");goto bad;}g_clear_pointer(&path,g_free);
     path=g_build_filename(app->state_dir,"transfers.dat",NULL);bs_state_configure(app->engine,path);g_clear_pointer(&path,g_free);
     path=g_build_filename(app->state_dir,"folders.dat",NULL);bs_folders_configure(app->engine,path);g_clear_pointer(&path,g_free);
+    path=g_build_filename(app->state_dir,"favorites.dat",NULL);if(!bs_favorites_configure(app->engine,path))g_warning("Favorites could not be loaded; the existing store was preserved");g_clear_pointer(&path,g_free);
     bs_batch_enable(app->engine,1);bs_resume_enable(app->engine,1);bs_metadata_enable(app->engine,app->metadata);bs_conflict_policy(app->engine,BS_CONFLICT_RENAME);
     unsigned long up=(unsigned long)g_key_file_get_uint64(app->preferences,"BitSkim","SendLimit",NULL),down=(unsigned long)g_key_file_get_uint64(app->preferences,"BitSkim","ReceiveLimit",NULL);if(up>BS_RATE_MAX||down>BS_RATE_MAX){failure(error,"Invalid saved speed limits");goto bad;}bs_limits_configure(app->engine,up,down);
     if(options->no_discovery)bs_discovery_search(app->engine,0);return TRUE;

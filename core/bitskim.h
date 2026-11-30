@@ -1,7 +1,7 @@
 #ifndef BITSKIM_H
 #define BITSKIM_H
 #include <stddef.h>
-#define BS_VERSION "0.2"
+#define BS_VERSION "0.3"
 /* Build scripts supply a source fingerprint; direct compiler invocations are explicit. */
 const char *bs_build_id(void);
 #define BS_PORT 46440
@@ -138,6 +138,31 @@ typedef struct {int phase;unsigned long verified,resumed,received,remaining,tota
 int bs_recovery_progress(const BSClient *,BSRecoveryProgress *);
 int bs_recovery_summary(const BSClient *,char *out,size_t capacity);
 
+/* Read-only bounded destination preview; tick until complete before approving.
+   Collision flags are conservative hints, not an overwrite permission. */
+#define BS_PREFLIGHT_RENAMED 1
+#define BS_PREFLIGHT_EXISTS 2
+#define BS_PREFLIGHT_COLLISION 4
+#define BS_PREFLIGHT_SKIP 8
+#define BS_PREFLIGHT_BLOCKED 16
+#define BS_PREFLIGHT_UNICODE 32
+typedef struct {unsigned long total,checked,renamed,existing,skipped,possible_collisions,unicode_names,blocked;int complete;} BSPreflightProgress;
+typedef struct {char source[256],destination[256];unsigned long bytes;unsigned flags;} BSPreflightItem;
+int bs_preflight_begin(BSClient *,const char *folder,int resume_existing);
+int bs_preflight_progress(const BSClient *,BSPreflightProgress *);
+int bs_preflight_item(const BSClient *,int index,BSPreflightItem *);
+int bs_preflight_summary(const BSClient *,char *out,size_t capacity);
+void bs_preflight_close(BSClient *);
+#define BS_FAVORITE_MAX 16
+/* Stored addresses are shortcuts, never trust decisions. Saved nonempty IDs
+   must still match HELLO and all existing TLS/device-pin checks apply. */
+int bs_favorites_configure(BSClient *,const char *store);
+int bs_favorite_count(const BSClient *);
+int bs_favorite_item(const BSClient *,int index,BSPeer *out);
+int bs_favorite_put(BSClient *,const BSPeer *);
+int bs_favorite_remove(BSClient *,int index);
+int bs_queue_favorite(BSClient *,int index,const char *path);
+
 void bs_decline(BSClient *);
 /* Cancels the entire local run, discards waiting entries and revokes batch approval.
    Explicit cancellation removes the active partial file, including resume caches.
@@ -271,6 +296,16 @@ int bs_state_restored(const BSClient *);
 /* Nonblocking TCP reachability only, no file offer; outcome is in diagnostics.
    NULL address tests the last remote address or first discovered peer. */
 int bs_network_test(BSClient *,const char *address,unsigned short port);
+/* Optional source-interface selection affects this probe only. No file is sent. */
+int bs_network_test_from(BSClient *,const char *address,unsigned short port,const char *local_ipv4);
+int bs_connection_guide(const BSClient *,char *out,size_t capacity);
+int bs_transfer_center(const BSClient *,char *out,size_t capacity);
+#define BS_SUPPORT_NAMES 1
+#define BS_SUPPORT_ADDRESSES 2
+#define BS_SUPPORT_PATHS 4
+/* Explicit opt-ins; zero is redacted. No raw error text, keys, pins, credentials,
+   verification codes or IDs. Returns zero/empty on insufficient output space. */
+int bs_support_report(const BSClient *,unsigned flags,char *out,size_t capacity);
 int bs_progress_summary(const BSClient *,char *out,size_t capacity);
 int bs_diagnostics(const BSClient *,char *out,size_t capacity);
 int bs_history_text(const BSClient *,int index,char *out,size_t capacity);

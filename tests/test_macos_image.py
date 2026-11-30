@@ -18,7 +18,7 @@ class MacImage(unittest.TestCase):
    root=Path(temporary);stage=root/'stage';bundle=stage/'BitSkim.app';(bundle/'Contents/MacOS').mkdir(parents=True)
    (stage/'Applications').symlink_to('/Applications');(root/'main.c').write_text('int main(void){return 0;}\n')
    subprocess.run(['clang',str(root/'main.c'),'-o',str(bundle/'Contents/MacOS/BitSkim')],check=True,capture_output=True)
-   (bundle/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier':'org.bitskim.client','CFBundleExecutable':'BitSkim','CFBundleShortVersionString':'0.2','CFBundlePackageType':'APPL'}))
+   (bundle/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier':'org.bitskim.client','CFBundleExecutable':'BitSkim','CFBundleShortVersionString':'0.3','CFBundlePackageType':'APPL'}))
    subprocess.run(['codesign','--sign','-','--force',str(bundle)],check=True,capture_output=True)
    def make(name):
     path=root/name

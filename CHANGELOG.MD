@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.3 — 2026-11-30
+
+### Features
+
+- Added optional AmiNotis notifications to the Amiga client, with grouped transfer results, a persisted Notifications preference, nonblocking native service calls and graceful unavailable-service handling.
+
+- Added read-only destination previews for incoming collections on macOS, Windows, Linux, iOS and Android, with mapped filenames, existing/skipped files, possible collisions and blocked limits before approval.
+- Added persistent favorite clients on those clients, including manual IPv4 endpoints usable without discovery while retaining saved-ID and TLS checks.
+- Added a compiled, source-only classic PowerPC Mac OS 8/9 single-file MacTCP prototype with exclusive receive staging and CRC32/readback checks; native validation remains pending.
+- Added a native Windows 3.x installer with package verification, staged updates, Program Manager shortcuts and ownership-checked removal that preserves changed files and user data; its versioned ZIP/checksum is included in the coordinated 0.3 release.
+- Added previewed support reports on macOS, Windows, Linux, iOS and Android with independent opt-ins for names, addresses and paths; credentials, trust codes, device IDs and raw errors are excluded.
+- Added an isolated Windows for Workgroups 3.11/TCP-IP test environment with repeatable build/run commands, single-instance protection and optional NAT receive tests.
+- Aminet preflight checks the published package version and obsolete filenames, with explicit replacement metadata for older archives.
+
+### Enhancements
+
+- Added approved-receive storage-failure fuzzing for short writes, close/readback/commit failures, replacement restoration, competing writers, disconnects, checkpoint recovery and reviewed cleanup; deterministic fault cases run in the regression suite.
+- Added repeatable synthetic mobile/provider fixtures and hash verification with an explicit physical-device acceptance matrix.
+- Native Windows 0.2-to-0.3 upgrade, running-client refusal, uninstall/reinstall and retained-partial cleanup passed with live settings preserved in the isolated test product.
+
+- Native Mac review renders saved clients and a real read-only destination preview in all eight themes, checking that originals stay unchanged.
+- Extended bidirectional protocol interoperability coverage to both released 0.1 and 0.2 engines, including encrypted/plain transfers, folders, cancellation and conflict handling.
+- Added native Win16 core/platform checks for directed discovery, cancellation, insufficient/full disks, DOS filename boundaries and post-error transfers using a disposable FAT image. Real LAN broadcasts and bidirectional transfers also pass through the existing shared Wi-Fi bridge; other Winsock stacks/hardware remain unverified.
+- Added shared recovery summaries and connection guidance, with explicit source-interface TCP probes on macOS/iOS and no file payload sent by the connection test.
+- Made native Win16 diagnostics scrollable and added keyboard access keys. Manual-IP empty and binary transfers passed in both directions; other Winsock stacks and physical hardware remain unverified.
+- Started the 0.3 development cycle with synchronized client, mobile build, installer and package metadata; published 0.2 compatibility evidence remains version-specific.
+- Documented the next-release plan and the full Aminet metadata, packaging, update and content-review policy.
+
+### Bugs
+
+- Corrected stale documentation for file-date preservation, legacy-sender readback and RISC OS metadata, and separated implementation status from pending native acceptance.
+- The isolated Windows installer review now derives its version labels from the actual baseline instead of hardcoding 0.1.
+
+- GitHub publication receipts now use the verified final release URL rather than the original draft URL.
+- Open Watcom function segmentation keeps the expanded shared core within 16-bit code-segment limits.
+- Corrected Win16 control instance ownership and used a bounded native scrolling diagnostics view instead of relying on a multiline edit buffer in the constrained local heap.
+- Fixed the Win16 linker preset overriding the stack to 8 KB and causing a native shutdown fault; the final NE image now requires a 32 KB stack and retains stack checks.
+- Aminet generation and upload checks reject overlong short descriptions, invalid readme metadata, mismatched filenames and failed archive integrity before transferring files.
+
 ## 0.2 — 2026-11-27
 
 ### Features

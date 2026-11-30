@@ -10,7 +10,7 @@ class MacOfferLifetime(unittest.TestCase):
   accept=source[source.index('    private func accept(_ url:'):source.index('    func chooseFolder()')]
   send=source[source.index('    func send(_ url:'):source.index('    func chooseFile(for peer:')]
   swift='''import AppKit
-struct Peer {let id: String;let address: String;let port: UInt16}
+struct Peer {let id: String;let address: String;let port: UInt16;let favoriteIndex:Int?=nil}
 final class Harness {
  var securityMode=0
  var transportMode=0
@@ -90,7 +90,8 @@ BSClient *bs_audit_client(unsigned short port){BSConfig c;memset(&c,0,sizeof c);
    for path in (ROOT/'core/bitskim.c',ROOT/'core/platform.c',folder/'client.c'):
     target=folder/(path.stem+'.o');objects.append(str(target))
     subprocess.run(['cc','-std=c89','-I'+str(ROOT/'core'),'-c',str(path),'-o',str(target)],check=True,capture_output=True)
-   subprocess.run(['swiftc','-parse-as-library','-swift-version','5','-module-cache-path',str(ROOT/'build/module-cache'),'-I'+str(ROOT/'core'),'-import-objc-header',str(folder/'bridge.h'),str(folder/'harness.swift'),*objects,'-o',str(folder/'check')],check=True,capture_output=True)
+   built=subprocess.run(['swiftc','-parse-as-library','-swift-version','5','-module-cache-path',str(ROOT/'build/module-cache'),'-I'+str(ROOT/'core'),'-import-objc-header',str(folder/'bridge.h'),str(folder/'harness.swift'),*objects,'-o',str(folder/'check')],capture_output=True,text=True)
+   self.assertEqual(built.returncode,0,built.stderr)
    holders=[socket.socket(),socket.socket()]
    for sock in holders:sock.bind(('127.0.0.1',0))
    ports=[str(sock.getsockname()[1]) for sock in holders]

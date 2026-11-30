@@ -1,4 +1,4 @@
-# Transfer tools (0.2)
+# Transfer tools (0.3)
 
 ## Open the tools
 
@@ -21,7 +21,7 @@ Replacement never truncates the original while receiving: the new contents are w
 
 ## Integrity and delivery
 
-Every client retains the existing streamed IEEE CRC-32 and exact-length checks. When both clients advertise written-file verification, the receiver closes and reopens the temporary file, recalculates its CRC in bounded slices, and checks its length before finalization and the delivery receipt. A readback failure preserves any original destination and is reported to the sender. Capable senders accept verification-wait messages while this runs. Legacy senders retain their original CRC/receipt exchange, without the extra readback delay. CRC detects accidental corruption; it is not a cryptographic authenticity guarantee. Modern TLS protects transmitted records; device trust authenticates the remembered key.
+Every client retains the existing streamed IEEE CRC-32 and exact-length checks. When both clients advertise written-file verification, the receiver closes and reopens the temporary file, recalculates its CRC in bounded slices, and checks its length before finalization and the delivery receipt. A readback failure preserves any original destination and is reported to the sender. Capable senders accept verification-wait messages while this runs. Readback also applies to legacy senders, which retain their original CRC/receipt exchange; verification-wait frames are sent only to capable peers. CRC detects accidental corruption; it is not a cryptographic authenticity guarantee. Modern TLS protects transmitted records; device trust authenticates the remembered key.
 
 ## Diagnostics and history
 
@@ -65,7 +65,7 @@ RAM. The queue supports at most 32,760 entries including directories. Each wire
 relative path is at most 255 UTF-8 bytes and 16 components; native destination
 path limits and the 2 GiB minus one byte per-file limit still apply. Names are
 adapted component by component for the receiver. Links and special files are
-refused. Optional retro metadata preservation is described in [TRANSFERS.md](TRANSFERS.md). Timestamps and Mac resource forks are not preserved. Archives are not automatically unpacked.
+refused. Optional file modification dates and Amiga/RISC OS metadata preservation are described in [TRANSFERS.md](TRANSFERS.md#preserve-file-modification-dates). Preservation is off by default and requires support and opt-in on both clients. Directory dates, Mac resource forks and ACLs are not preserved. Archives are not automatically unpacked.
 
 Cancel stops listing or the active transfer. Completed files and created folders
 remain; an interrupted folder is not recursively deleted. Retrying a remaining
@@ -128,6 +128,8 @@ sound; modern Windows uses its existing tray alert. Feedback is for successful
 completion of a single transfer or the last delivered item in a queue or
 collection, rather than one sound per file. Modern Windows keeps its existing
 completion alerts enabled by default; sound options default off.
+
+On AmigaOS, **Preferences → Notifications** can send grouped local results to a running AmiNotis service, including while iconified. This is independent of the optional completion beep. Missing/busy services do not block transfers. See [AMIGA.md](AMIGA.md#aminotis-notifications).
 
 ## Automatic acceptance permissions
 

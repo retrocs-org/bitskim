@@ -14,10 +14,10 @@ class BuildsDrawer(unittest.TestCase):
    files={}
    for name in ['BitSkim.info','BitSkim/Install','BitSkim/Install.info']:
     path=root/'fixture'/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(name.encode());files[name]=path
-   with zipfile.ZipFile(out/'BitSkim-0.2-AmigaOS.zip','w') as package:
+   with zipfile.ZipFile(out/'BitSkim-0.3-AmigaOS.zip','w') as package:
     for name,path in files.items():package.write(path,name)
    with patch.object(module,'verify'),patch.object(module,'payload',return_value=files):module.sync(base,root)
-   self.assertEqual((base/'BitSkim.info').read_bytes(),b'BitSkim.info');self.assertTrue((base/'BitSkim/Install.info').is_file());self.assertTrue((base/'BitSkim/packages/BitSkim-0.2-AmigaOS.zip').is_file());self.assertFalse((base/'BitSkim-0.2-AmigaOS.zip').exists());self.assertEqual((base/'unrelated').read_text(),'keep')
+   self.assertEqual((base/'BitSkim.info').read_bytes(),b'BitSkim.info');self.assertTrue((base/'BitSkim/Install.info').is_file());self.assertTrue((base/'BitSkim/packages/BitSkim-0.3-AmigaOS.zip').is_file());self.assertFalse((base/'BitSkim-0.3-AmigaOS.zip').exists());self.assertEqual((base/'unrelated').read_text(),'keep')
    for name in ('Install-BitSkim','Install-BitSkim.info'):
     self.assertFalse((base/'BitSkim'/name).exists())
     backups=list((root/'work/builds-sync-backups').glob('*/BitSkim/'+name))

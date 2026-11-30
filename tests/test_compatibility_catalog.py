@@ -13,3 +13,9 @@ class CompatibilityCatalog(unittest.TestCase):
   self.assertIn('Still unverified',output)
   for row in catalog['clients']:
    self.assertIn(row['name'],output);self.assertIn(row['pending'],output)
+
+ def test_version_bump_keeps_historical_evidence_and_rejects_future_claims(self):
+  sync.validate_version({'schema':1,'version':'0.3'},'0.3')
+  sync.validate_version({'schema':1,'version':'0.3'},'0.3')
+  with self.assertRaises(ValueError):sync.validate_version({'schema':1,'version':'0.4'},'0.3')
+  with self.assertRaises(ValueError):sync.validate_version({'schema':1,'version':'invalid'},'0.3')

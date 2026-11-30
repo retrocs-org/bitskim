@@ -90,6 +90,7 @@ static void folder_check(unsigned short port,const char *folder){char root[BS_PA
     check(okay,"folder transfer: native iterator, nested Unicode file, empty directory and preserved existing root");
     bsp_remove_file(file);bsp_remove_file(received);remove_directory(new_empty);remove_directory(new_sub);remove_directory(new_root);remove_directory(old_root);remove_directory(target);remove_directory(empty_dir);remove_directory(sub);remove_directory(root);
 }
+#include "retained-check.h"
 int main(void) {
     wchar_t temp[BS_PATH_MAX+1],directory[BS_PATH_MAX+1]; char folder[BS_PATH_MAX-80],source[BS_PATH_MAX+1],dest[BS_PATH_MAX+1],empty[BS_PATH_MAX+1],reverse[BS_PATH_MAX+1],part[BS_PATH_MAX+1],reserved[BS_PATH_MAX+1];
     unsigned short pa,pb; FILE *f; int i; unsigned char random[8];
@@ -115,6 +116,7 @@ int main(void) {
     { unsigned long size=0; check(bsp_size(dest,&size) && size==65553,"collision preserves destination content size"); }
     collection_check(pb,folder,source);
     folder_check(pb,folder);
+    retained_check(b,folder);
     bs_destroy(a); bs_destroy(b); bsp_remove_file(source); bsp_remove_file(dest); bsp_remove_file(empty); bsp_remove_file(reverse); bsp_remove_file(part); RemoveDirectoryW(directory); bs_platform_cleanup();
     printf("%s: %d failures\n",failures?"FAILED":"PASSED",failures); return failures?1:0;
 }

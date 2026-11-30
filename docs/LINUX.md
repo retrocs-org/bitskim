@@ -130,7 +130,7 @@ python3 scripts/package-linux.py --arch arm64
 python3 scripts/package-linux.py --arch arm64 --cli-only
 ```
 
-Select `x86_64` on that build. Outputs are `BitSkim-0.2-Linux-ARCH.tar.gz` (desktop + CLI) and `BitSkim-0.2-Linux-CLI-ARCH.tar.gz` (CLI only), with SHA-256 sidecars. They include an `install.sh`, documentation, notices and build provenance, without source copies or private state. They run against the distribution's libraries. A full project source archive is distributed separately. `BITSKIM_RELEASE_OUTPUT=outputs/linux` selects an isolated directory beneath the checkout’s ignored `outputs/`. The combined packager includes present, current Linux builds, and a full 0.2 release requires all four checked Linux archives with matching checksums.
+Select `x86_64` on that build. Outputs are `BitSkim-0.3-Linux-ARCH.tar.gz` (desktop + CLI) and `BitSkim-0.3-Linux-CLI-ARCH.tar.gz` (CLI only), with SHA-256 sidecars. They include an `install.sh`, documentation, notices and build provenance, without source copies or private state. They run against the distribution's libraries. A full project source archive is distributed separately. `BITSKIM_RELEASE_OUTPUT=outputs/linux` selects an isolated directory beneath the checkout’s ignored `outputs/`. The combined packager includes present, current Linux builds, and a full 0.3 release requires all four checked Linux archives with matching checksums.
 
 Run the actual process tests after compiling:
 
@@ -143,7 +143,7 @@ The tests use separate temporary profiles, loopback ports and actual binaries, i
 
 ## Build identity and retained partial files
 
-About/Settings and Diagnostics display the source build fingerprint alongside version 0.2. It identifies the source contents, including uncommitted edits, independently of checkout path or Git history. Direct compiler invocations that omit the generated identity header are explicitly labeled as unidentified. Regenerate builds with the supplied scripts after source changes. Different target configurations may share a source ID; it is not a binary checksum.
+About/Settings and Diagnostics display the source build fingerprint alongside version 0.3. It identifies the source contents, including uncommitted edits, independently of checkout path or Git history. Direct compiler invocations that omit the generated identity header are explicitly labeled as unidentified. Regenerate builds with the supplied scripts after source changes. Different target configurations may share a source ID; it is not a binary checksum.
 
 Open **Retained partial files** from Settings/Preferences or Linux Transfer tools. Desktop clients let you choose a receive folder; mobile clients review Received. The bounded scan lists recognized checkpoint pairs and their disk usage. Review every listed entry, then confirm **Remove reviewed partials** to discard that resume progress. Completed files, unrecognized files, links and changed/locked checkpoints are kept. Older unmarked checkpoints and volumes that cannot store the local marker are excluded from cleanup; they remain usable for resume. Transfers or queued work prevent cleanup; any intervening transfer requires another scan. Closing the review stops further cleanup. A limit notice means only the listed files were reviewed; other files are kept.
 

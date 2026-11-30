@@ -1,4 +1,4 @@
-# AmigaOS build and release — BitSkim 0.2
+# AmigaOS build and release — BitSkim 0.3
 
 ## Target and toolchain
 
@@ -34,12 +34,12 @@ make amiga-release
 
 The release script can also recognize this development workspace's local toolchain path; that is a convenience, not a dependency shipped in source. It builds only Amiga, verifies the payload and creates:
 
-- outputs/BitSkim-0.2.lha
-- outputs/BitSkim-0.2-AmigaOS.zip
-- outputs/BitSkim-0.2.lha.sha256 and updated SHA256SUMS
+- outputs/BitSkim-0.3.lha
+- outputs/BitSkim-0.3-AmigaOS.zip
+- outputs/BitSkim-0.3.lha.sha256 and updated SHA256SUMS
 - outputs/aminet/bitskim.readme.template, a non-submittable draft
 
-The ZIP and LHA share one manifest in scripts/amiga_release.py. Both contain the complete distribution, including installer, manual, licenses, ARexx examples, InstallAssets and the outer drawer icon. The LHA uses generic level-0 headers and LH5 compression (LH0 for files that do not compress). CRC testing, extraction and a full path/hash comparison run before accepting the output. Version remains 0.2.
+The ZIP and LHA share one manifest in scripts/amiga_release.py. Both contain the complete distribution, including installer, manual, licenses, ARexx examples, InstallAssets and the outer drawer icon. The LHA uses generic level-0 headers and LH5 compression (LH0 for files that do not compress). CRC testing, extraction and a full path/hash comparison run before accepting the output. The development version remains 0.3; published 0.2 archives are unchanged.
 
 ### LHA tool requirements
 
@@ -69,7 +69,7 @@ Installer levels: Novice uses default paths and enables boot/immediate startup a
 
 ## Development Bin synchronization
 
-The release script also creates the complete source ZIP and `BitSkim-src.tar.gz`. Set `AMIGA_DEV_BIN` to the host directory mounted as Bin: to automatically refresh `Bin:BitSkim/`, `Bin:BitSkim.info`, `Bin:BitSkim-0.2.lha` and `Bin:BitSkim-src.tar.gz` after a release. A workspace-local `work/amiga-dev-bin.txt` can store the same path without committing a personal host path. This workspace uses that setting as the owner's requested after-each-change workflow.
+The release script also creates the complete source ZIP and `BitSkim-src.tar.gz`. Set `AMIGA_DEV_BIN` to the host directory mounted as Bin: to automatically refresh `Bin:BitSkim/`, `Bin:BitSkim.info`, `Bin:BitSkim-0.3.lha` and `Bin:BitSkim-src.tar.gz` after a release. A workspace-local `work/amiga-dev-bin.txt` can store the same path without committing a personal host path. This workspace uses that setting as the owner's requested after-each-change workflow.
 
 To sync already-current releases independently, run `python3 scripts/sync-amiga-bin.py --bin-dir '/path/to/AMIGA_DEV_BIN'`. It checks source/build provenance, archive checksums, ZIP contents and the LHA's embedded build record before copying, verifies written bytes and backs up replaced files under work/bin-sync-backups/. Existing application/drawer icon positions are retained while artwork and view flags update. Unknown Bin files/projects and system configuration are untouched. This updates the development distribution only; it does not install into the guest's SYS: directories or change WBStartup.
 
@@ -101,10 +101,22 @@ General contains the client name, optional Start iconified and Close window to
 iconify settings, Automatically accept offers, Always ask where to save and
 Folder. Both iconify options default off; explicit saved choices are respected.
 Missing iconify keys reset to off on reload. Network contains Visible on network
-and Allow incoming transfers. Appearance and About retain their existing roles.
+and Allow incoming transfers. Notifications contains the AmiNotis switch. Appearance and About retain their existing roles.
 For an existing installation with either iconify option saved on, uncheck it in
 General and Save to change the permanent preference (Use changes this session).
 
 ## Transfer tools
 
 Open Tools → Transfers / Diagnostics for diagnostics, saved recent history and the Rename/Skip/Replace conflict policy. See [Transfer tools](TRANSFER-TOOLS.md) for filename mapping, verification and legacy-peer behavior. Native runtime validation is recorded separately.
+
+## AmiNotis notifications
+
+Preferences → **Notifications → Use AmiNotis notifications** enables local transfer-result notifications. It is enabled by default and takes effect when a compatible AmiNotis v2 service is running. Start the service using AmiNotis Preferences; BitSkim does not launch or install it. Use applies the switch for the current session; Save persists it in the existing ENV:/ENVARC: BitSkim preferences (`aminotis_notifications=0|1`).
+
+Successful sent/received files, failures, cancellation, declines and skips are reported. Collections and queued runs are grouped rather than posting for every file. A paused/interrupted collection can show a partial results summary, which does not claim the whole job finished. Verified results explicitly say written-file CRC32 verification; a legacy receipt does not become a verification claim. Notifications also work while BitSkim is iconified.
+
+Only filenames, result categories and counts go to the local service. Source/destination paths, addresses, peer IDs, pairing information and raw errors are excluded. AmiNotis applies its own quiet/mute/presentation rules. The independent **General → Completion beep** setting remains separate and defaults off.
+
+The adapter never waits synchronously for the service: one native Exec request may be outstanding, it observes queue pressure and cancels a stalled request after three seconds. Missing, busy or incompatible services leave transfers and the normal BitSkim results UI working. Notification delivery is best-effort and old events are not replayed when the service starts. Turning notifications off cancels outstanding notification work.
+
+No AmiNotis SDK or library is required to build BitSkim. The small POST ABI is checked against [AmiNotis SDK v2](https://github.com/retrocs-org/aminotis/blob/main/docs/PROTOCOL.md); native structure sizes and offsets were compared with the 0.2 SDK. Host tests exercise grouping, settings, unavailable/busy services, timeout/shutdown ownership and private-field exclusion. The emitted events also passed the actual AmiNotis store on the host, including do-not-disturb popup suppression. Native popup appearance still needs review in the existing Workbench session.

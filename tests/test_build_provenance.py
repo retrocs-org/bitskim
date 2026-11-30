@@ -1,12 +1,13 @@
 """Reject source/artifact mismatches, interrupted builds and stale installer payloads."""
-import importlib.util,json,tempfile,unittest
+import importlib.util,json,tempfile,unittest,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'scripts'))
 spec=importlib.util.spec_from_file_location('provenance',ROOT/'scripts/build_provenance.py');p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
 class BuildProvenance(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
-  (self.root/'VERSION').write_text('0.2\n');(self.root/'core').mkdir();(self.root/'core/engine.c').write_text('original')
+  (self.root/'VERSION').write_text('0.3\n');(self.root/'core').mkdir();(self.root/'core/engine.c').write_text('original')
   for name in p.ARTIFACTS['windows']+p.ARTIFACTS['setup']:
    path=self.root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('payload')
  def tearDown(self):self.tmp.cleanup()
@@ -32,3 +33,13 @@ class BuildProvenance(unittest.TestCase):
  def test_restarted_build_invalidates_prior_success(self):
   self.build('windows');p.begin('windows',self.root)
   with self.assertRaises(p.StaleBuild):p.verify('windows',self.root)
+
+ def test_win16_setup_rejects_a_rebuilt_embedded_client(self):
+  for name in p.ARTIFACTS['windows16']+p.ARTIFACTS['setup-win16']:
+   path=self.root/name;path.parent.mkdir(parents=True,exist_ok=True)
+   if name.endswith('/FILES'):path.mkdir(exist_ok=True)
+   else:path.write_bytes(b'original fixture')
+  self.build('windows16');self.build('setup-win16');p.verify('setup-win16',self.root)
+  (self.root/'build/windows16/BITSKIM.EXE').write_bytes(b'rebuilt client')
+  self.build('windows16')
+  with self.assertRaisesRegex(p.StaleBuild,'embedded windows16'):p.verify('setup-win16',self.root)

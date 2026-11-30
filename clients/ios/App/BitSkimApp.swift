@@ -43,7 +43,7 @@ struct MobileHome: View {
             NavigationStack {
                 MobileList {
                     Section {
-                        Label("BitSkim 0.2 · Experimental", systemImage: "arrow.left.arrow.right")
+                        Label("BitSkim 0.3 · Experimental", systemImage: "arrow.left.arrow.right")
                         Text("Keep BitSkim open to receive. Incoming files are saved in Files → On My iPhone/iPad → BitSkim → Received.").font(.footnote).foregroundStyle(theme?.muted ?? Color.secondary)
                     }
                     if !client.sharedFiles.isEmpty {
@@ -52,15 +52,21 @@ struct MobileHome: View {
                             Text("Choose a computer below to send these files.").font(.footnote).foregroundStyle(theme?.muted ?? Color.secondary)
                         }
                     }
+                    if !client.favorites.isEmpty {Section("Favorites"){
+                        ForEach(client.favorites){peer in Button{client.prepare(peer:peer)}label:{VStack(alignment:.leading){Text(peer.name);Text(ConnectionTarget.endpoint(peer.address,port:peer.port)).font(.caption.monospaced())}}.disabled(client.active || client.importing).swipeActions{Button("Remove",role:.destructive){client.removeFavorite(peer)}}}
+                        Text("Saved addresses are checked when connecting. Saving does not trust a device.").font(.footnote)
+                    }}
                     Section("Nearby clients") {
                         ForEach(PeerCatalog.computers(client.peers)) { computer in
                             if computer.endpoints.count == 1, let peer = computer.endpoints.first {
                                 Button { client.prepare(peer: peer) } label: { ComputerRow(computer: computer) }
                                     .buttonStyle(.plain).disabled(client.active || client.importing)
+                                    .contextMenu{Button("Save to Favorites"){client.saveFavorite(peer)}}
                             } else {
                                 Menu {
                                     ForEach(computer.endpoints) { peer in
                                         Button(ConnectionTarget.endpoint(peer.address, port: peer.port)) { client.prepare(peer: peer) }
+                                        Button("Favorite "+ConnectionTarget.endpoint(peer.address,port:peer.port)){client.saveFavorite(peer)}
                                     }
                                 } label: { ComputerRow(computer: computer) }
                                     .disabled(client.active || client.importing)
@@ -86,6 +92,7 @@ struct MobileHome: View {
                             .keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button(client.sharedFiles.isEmpty ? "Choose from Files" : "Send shared files") { client.prepare(address: address) }
                             .disabled(client.active || client.importing || address.isEmpty)
+                        Button("Save address to Favorites"){client.saveFavorite(address:address)}.disabled(address.isEmpty)
                         Text("Files can come from iCloud Drive or any cloud location enabled in Files.").font(.footnote).foregroundStyle(theme?.muted ?? Color.secondary)
                         Text("Use the receiving computer’s LAN address. It must be running BitSkim and allow incoming connections.").font(.footnote).foregroundStyle(theme?.muted ?? Color.secondary)
                     }
@@ -165,7 +172,7 @@ struct MobileHome: View {
                     Section {
                         Link("Website", destination: URL(string: "https://bitskim.retrocs.org")!)
                         Link("Source code", destination: URL(string: "https://github.com/retrocs-org/bitskim")!)
-                        Text("BitSkim 0.2 · Build " + String(cString:bs_build_id())).textSelection(.enabled)
+                        Text("BitSkim 0.3 · Build " + String(cString:bs_build_id())).textSelection(.enabled)
                         Text("Experimental iPhone/iPad client. No always-on background receiving.").font(.footnote).foregroundStyle(theme?.muted ?? Color.secondary)
                     }
                 }.navigationTitle("Settings")
@@ -220,10 +227,27 @@ struct MobileThemeSettings: View {
     }
 }
 struct MobileDiagnostics: View {
+    @State private var testAddress = ""
+    @State private var localAddress = ""
     @Environment(\.mobileTheme) private var theme
     @ObservedObject var client: IOSClient
     var body: some View {
         MobileList {
+            Section("Transfer recovery") {
+                Text(client.recoveryReport()).font(.system(.caption,design:.monospaced)).textSelection(.enabled)
+                if client.recoveryActions & UInt32(BS_ERROR_RETRY) != 0 { Button("Retry outgoing file") { client.retryFailure() } }
+                if client.progress.paused && client.progress.queued>0 { Button("Continue reviewed queue") { client.retry() } }
+            }
+            Section("Support") { NavigationLink("Preview and share report",destination:MobileSupportReport(client:client)) }
+            Section("Connection assistant") {
+                TextField("IPv4 address or IPv4:port",text:$testAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Picker("Local address for this test",selection:$localAddress) {
+                    Text("Automatic route").tag("")
+                    ForEach(Array(Set(client.addresses.compactMap { $0.split(separator:":").first.map(String.init) })).sorted(),id:\.self) { Text($0).tag($0) }
+                }
+                Button("Test connection without sending a file") { client.testConnection(testAddress,from:localAddress) }
+                Text(client.connectionGuide()).font(.caption).textSelection(.enabled)
+            }
             Section("Device pairing") { PairingControls(client: client) }
             Section("Recent transfers") {
                 ForEach(client.history) { entry in
@@ -276,6 +300,7 @@ struct IncomingOffer: View {
     @Environment(\.mobileTheme) private var theme
     @ObservedObject var client: IOSClient
     let incoming: MobileOffer
+    @State private var resumeExisting=false
     var body: some View {
         NavigationStack {
             MobileList {
@@ -286,21 +311,24 @@ struct IncomingOffer: View {
                 Section("Device identity") { PairingControls(client: client) }
                 if incoming.count > 0 {
                     Section("Files and folders · \(incoming.count) items") {
-                        ForEach(0..<incoming.count, id: \.self) { index in Text(client.manifestName(index, serial: incoming.id)).font(.caption) }
+                        ForEach(0..<incoming.count, id: \.self) { index in Text(client.previewEntry(index,serial:incoming.id)).font(.caption).textSelection(.enabled) }
                     }
                 } else { Section("File") { Text(incoming.name); Text("\(incoming.size) bytes") } }
                 Section {
                     Text("Save into BitSkim’s Received folder, available in Files.")
                     Text(client.spaceReport(incoming)).font(.caption).foregroundStyle(theme?.muted ?? Color.secondary)
                     if let error = client.error { Text(error).foregroundStyle(.red) }
-                    Button("Accept and receive") { client.accept(incoming) }
+                    if incoming.count>0 {Text(client.preflightReport).font(.caption).textSelection(.enabled)}
+                    Button(resumeExisting ? "Verify and resume":"Accept and receive") { client.accept(incoming,resumeExisting:resumeExisting) }.disabled(incoming.count>0 && !client.preflightReady)
                     if client.canResumeFolder(incoming) {
                         Text("Resume checks matching completed files and partial data. Differences stop the job; other files are kept.").font(.caption)
-                        Button("Resume existing folder") { client.accept(incoming, resumeExisting: true) }
+                        Toggle("Resume existing folder",isOn:$resumeExisting)
                     }
                     Button("Decline", role: .destructive) { client.decline(incoming) }
                 }
             }.navigationTitle("Incoming transfer")
+            .onAppear{client.beginPreflight(incoming,resume:resumeExisting)}
+            .onChange(of:resumeExisting){value in client.beginPreflight(incoming,resume:value)}
         }
     }
 }
@@ -320,5 +348,29 @@ struct MobileRetainedFiles: View {
             }
         }.navigationTitle("Retained partial files").onAppear {client.scanRetainedFiles()}.onDisappear {client.closeRetainedFiles()}
         .alert("Remove \(client.retainedCount) partial files?",isPresented:$confirmation){Button("Keep files",role:.cancel){};Button("Remove partials",role:.destructive){client.removeRetainedFiles(reviewed)}} message: {Text("You will lose their resume progress. Completed files are kept; changed or locked checkpoints are preserved.")}
+    }
+}
+
+struct MobileSupportReport: View {
+    @ObservedObject var client: IOSClient
+    @State private var names = false
+    @State private var addresses = false
+    @State private var paths = false
+    @State private var preview = ""
+    private var flags: UInt32 { (names ? 1 : 0) | (addresses ? 2 : 0) | (paths ? 4 : 0) }
+    var body: some View {
+        MobileList {
+            Section("Choose what to include") {
+                Toggle("Hostnames", isOn:$names)
+                Toggle("Network addresses", isOn:$addresses)
+                Toggle("Paths and filenames", isOn:$paths)
+                Text("These fields can identify your devices and files. Credentials, pairing codes and device IDs are always excluded. Review the preview before sharing; nothing is uploaded automatically.")
+            }
+            Section("Report preview") {
+                Text(preview.isEmpty ? "Report unavailable." : preview).font(.system(.caption,design:.monospaced)).textSelection(.enabled)
+                Button("Refresh preview") { preview=client.supportReport(flags) }
+                if !preview.isEmpty { ShareLink(item:preview) { Label("Share this preview",systemImage:"square.and.arrow.up") } }
+            }
+        }.navigationTitle("Support report").onAppear { preview=client.supportReport(flags) }.onChange(of:flags) { _ in preview=client.supportReport(flags) }
     }
 }

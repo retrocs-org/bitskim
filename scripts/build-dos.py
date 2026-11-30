@@ -5,7 +5,7 @@ No personal DOS runtime config, disk images or test profiles are used.
 import argparse,os,shutil,subprocess
 from pathlib import Path
 from build_provenance import ROOT,begin,finish,file_hash,write_json,record_path
-p=argparse.ArgumentParser();p.add_argument('--native',action='store_true',help='Run installed Watcom compiler under Windows instead of DOS runtime');p.add_argument('--watcom',default=os.environ.get('WATCOM',str(ROOT/'work/dos-tools/watcom')));p.add_argument('--runner',default=os.environ.get('DOS_RUNNER',str(ROOT/'work/dos-tools/runner-image/4.arm64')));a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--native',action='store_true',help='Run installed Watcom compiler under Windows instead of DOS runtime');p.add_argument('--watcom',default=os.environ.get('WATCOM',str(Path.home()/'Development/tools/msdos/toolchain/open-watcom')));p.add_argument('--runner',default=os.environ.get('DOS_RUNNER',str(Path.home()/'Development/tools/msdos/bin/dos-runner')));a=p.parse_args()
 watcom=Path(a.watcom).resolve();runner=Path(a.runner).resolve(); drive=ROOT/'work/dos-build';stage=drive/'build';stage.mkdir(parents=True,exist_ok=True)
 # The drive contains only this project's disposable build inputs and compiler.
 link=drive/'watcom'
@@ -14,8 +14,8 @@ mtcp=drive/'mtcp'
 if mtcp.exists():shutil.rmtree(mtcp)
 shutil.copytree(ROOT/'third_party/mtcp/src',mtcp)
 for obj in stage.glob('*.obj'):obj.unlink()
-header_names={'mtime-platform.h':'mtime.h','retro-metadata.h':'retromet.h','saved-state.h':'savstate.h','invitations.h':'invites.h'}
-for name in ('bitskim.c','bitskim.h','platform.h','dos-net.h','queue.h','folders.h','netcheck.h','batch.h','caps.h','rate.h','activity.h','trust.h','fs.h','storage.h','run.h','treeq.h','tree.h','resume.h','tls-api.h','retro-metadata.h','mtime-platform.h','session.h','recovery.h','retained.h','saved-state.h','invitations.h'):shutil.copy2(ROOT/'core'/name,stage/header_names.get(name,name))
+header_names={'mtime-platform.h':'mtime.h','retro-metadata.h':'retromet.h','saved-state.h':'savstate.h','invitations.h':'invites.h','preflight.h':'preflght.h','favorites.h':'favorits.h'}
+for name in ('bitskim.c','bitskim.h','platform.h','dos-net.h','queue.h','folders.h','netcheck.h','batch.h','caps.h','rate.h','activity.h','trust.h','fs.h','storage.h','run.h','treeq.h','tree.h','resume.h','tls-api.h','retro-metadata.h','mtime-platform.h','session.h','recovery.h','retained.h','saved-state.h','invitations.h','preflight.h','favorites.h','support.h'):shutil.copy2(ROOT/'core'/name,stage/header_names.get(name,name))
 for path in [stage/'bitskim.c',*stage.glob('*.h')]:
  source=path.read_text()
  for original,short in header_names.items():source=source.replace('"'+original+'"','"'+short+'"')
@@ -28,7 +28,7 @@ shutil.copy2(mtcp/'TCPLIB/IPASM.ASM',stage/'ipasm.asm')
 flags='-0 -ml -os -s -ei -zp2 -fi=bsdos.cfg'
 batch=['@echo off','set WATCOM=C:\\WATCOM','set PATH=C:\\WATCOM\\BINW','set INCLUDE=C:\\WATCOM\\H;C:\\MTCP\\TCPINC;C:\\MTCP\\INCLUDE;C:\\BUILD','cd \\build','echo Compiling > build.log']
 for name in ('bitskim','files','main'):
- batch += [f'wcc {name}.c -0 -ml -os -s -fi=buildid.h -dBS_DOS >> build.log','if errorlevel 1 goto failed']
+ batch += [f'wcc {name}.c -0 -ml -zm -os -s -fi=buildid.h -dBS_DOS >> build.log','if errorlevel 1 goto failed']
 for name in ('net',)+units:
  batch += [f'wpp {name}.cpp {flags} -dBS_DOS >> build.log','if errorlevel 1 goto failed']
 batch += ['wasm -0 -ml ipasm.asm >> build.log','if errorlevel 1 goto failed','wlink @link.lnk >> build.log','if errorlevel 1 goto failed','echo success > result.txt','goto done',':failed','echo failed > result.txt',':done','exit']

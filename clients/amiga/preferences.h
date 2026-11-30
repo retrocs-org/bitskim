@@ -1,18 +1,18 @@
 /* Native standalone preferences UI. Draft edits never touch the running client. */
 #include <graphics/view.h>
-#define PREF_SECTION_COUNT 4
+#define PREF_SECTION_COUNT 5
 #define PREF_WIDTH 620
 #define PREF_HEIGHT 244
-static const char *pref_sections[]={"General","Appearance","Network","About"};
+static const char *pref_sections[]={"General","Appearance","Network","Notifications","About"};
 typedef struct {
     char name[64],folder[512];
-    int visible,receiving,automatic,ask,start,close_iconify,theme,sound,metadata;
+    int visible,receiving,automatic,ask,start,close_iconify,theme,sound,metadata,notifications;
     unsigned long send_limit,receive_limit;
 } PrefDraft;
 typedef struct {
     struct Window *w;
-    struct Gadget *head,*fields[16];
-    struct Gadget *pages[PREF_SECTION_COUNT],*page_fields[PREF_SECTION_COUNT][16];
+    struct Gadget *head,*fields[17];
+    struct Gadget *pages[PREF_SECTION_COUNT],*page_fields[PREF_SECTION_COUNT][17];
     int section,closing,invalid_limits,obtained[7],editor_obtained[7];
     UWORD pens[7],editor_pens[7];
     char navigation[PREF_SECTION_COUNT][24];
@@ -22,13 +22,13 @@ static void pref_from_globals(PrefDraft *d) {
     copy(d->name,client_name,sizeof d->name); copy(d->folder,download,sizeof d->folder);
     d->send_limit=send_limit;d->receive_limit=receive_limit;
     d->visible=visible; d->receiving=receiving; d->automatic=auto_accept;
-    d->ask=ask_location; d->start=start_iconified; d->close_iconify=close_to_iconify; d->theme=theme_index;d->sound=completion_sound;d->metadata=retro_metadata;
+    d->ask=ask_location; d->start=start_iconified; d->close_iconify=close_to_iconify; d->theme=theme_index;d->sound=completion_sound;d->notifications=aminotis_notifications;d->metadata=retro_metadata;
 }
 static void pref_to_globals(const PrefDraft *d) {
     copy(client_name,d->name,sizeof client_name); copy(download,d->folder,sizeof download);
     send_limit=d->send_limit;receive_limit=d->receive_limit;
     visible=d->visible; receiving=d->receiving; auto_accept=d->automatic;
-    ask_location=d->ask; start_iconified=d->start; close_to_iconify=d->close_iconify; theme_index=d->theme;completion_sound=d->sound;retro_metadata=d->metadata;
+    ask_location=d->ask; start_iconified=d->start; close_to_iconify=d->close_iconify; theme_index=d->theme;completion_sound=d->sound;aminotis_notifications=d->notifications;retro_metadata=d->metadata;
 }
 static void pref_text(struct RastPort *rp,int x,int y,UWORD pen,const char *text) {
     SetAPen(rp,pen); SetDrMd(rp,JAM1); Move(rp,x,y); Text(rp,(STRPTR)text,strlen(text));
@@ -62,7 +62,7 @@ static void pref_background(PrefEditor *e) {
 static void pref_draw(PrefEditor *e) {
     struct RastPort *rp=e->w->RPort; UWORD *p=e->pens,muted=e->editor_pens[3],text=e->editor_pens[2];
     SetAPen(rp,e->editor_pens[6]); Move(rp,148,27); Draw(rp,148,204);
-    pref_text(rp,16,203,muted,"BitSkim 0.2");
+    pref_text(rp,16,203,muted,"BitSkim 0.3");
     pref_text(rp,168,37,e->editor_pens[4],pref_sections[e->section]);
     if(e->section==0) {
         pref_text(rp,202,63,text,"Name");
@@ -77,7 +77,7 @@ static void pref_draw(PrefEditor *e) {
         pref_fill(rp,172,83,598,194,p[6]);
         pref_fill(rp,174,85,596,192,p[0]);
         pref_fill(rp,182,93,588,111,p[1]);
-        pref_text(rp,190,105,p[4],"BitSkim 0.2 - Preview");
+        pref_text(rp,190,105,p[4],"BitSkim 0.3 - Preview");
         pref_fill(rp,184,118,586,137,p[1]);
         pref_text(rp,192,130,p[2],"Amiga     Mac     PC");
         pref_text(rp,184,150,p[3],"example.txt    64 KiB / 128 KiB");
@@ -94,8 +94,15 @@ static void pref_draw(PrefEditor *e) {
         pref_text(rp,172,157,text,"Send");
         pref_text(rp,172,187,text,"Receive");
         pref_text(rp,172,209,muted,"Limits apply starting with the next file.");
+    } else if(e->section==3) {
+        pref_text(rp,207,65,text,"Use AmiNotis notifications");
+        pref_text(rp,172,94,muted,"Requires the running AmiNotis service.");
+        pref_text(rp,172,117,text,"Sent/received results and failures.");
+        pref_text(rp,172,140,text,"Grouped results for file collections.");
+        pref_text(rp,172,163,muted,"Names and counts only; no local paths.");
+        pref_text(rp,172,186,muted,"Completion beep is set in General.");
     } else {
-        {char build[100];sprintf(build,"BitSkim 0.2 / %s",bs_build_id());pref_text(rp,172,65,text,build);}
+        {char build[100];sprintf(build,"BitSkim 0.3 / %s",bs_build_id());pref_text(rp,172,65,text,build);}
         pref_text(rp,172,86,muted,"Source repository:");
         pref_text(rp,172,104,text,"https://github.com/retrocs-org/bitskim");
         pref_text(rp,172,126,muted,"Website:");
@@ -122,6 +129,8 @@ static void pref_capture(PrefEditor *e) {
         e->draft.visible=(f[2]->Flags&GFLG_SELECTED)!=0;
         e->draft.receiving=(f[3]->Flags&GFLG_SELECTED)!=0;
         e->invalid_limits=!bs_limit_parse(((struct StringInfo *)f[12]->SpecialInfo)->Buffer,&e->draft.send_limit) || !bs_limit_parse(((struct StringInfo *)f[13]->SpecialInfo)->Buffer,&e->draft.receive_limit);
+    } else if(e->section==3) {
+        e->draft.notifications=(f[16]->Flags&GFLG_SELECTED)!=0;
     }
 }
 static int pref_build(PrefEditor *e) {
@@ -169,6 +178,9 @@ static int pref_build(PrefEditor *e) {
         g=e->fields[13]=add(g,STRING_KIND,13,282,175,150,18,NULL,GTST_MaxChars,7);
         if(!g)goto failed;
 
+    } else if(e->section==3) {
+        g=e->fields[16]=add(g,CHECKBOX_KIND,16,172,55,22,14,NULL,GTCB_Checked,e->draft.notifications);
+        if(!g)goto failed;
     }
     if(!g) goto failed;
     g=add(g,BUTTON_KIND,32,172,217,70,22,"Help",TAG_IGNORE,0);
@@ -193,6 +205,7 @@ attach:
     if(e->fields[11]) { if(e->draft.close_iconify) e->fields[11]->Flags|=GFLG_SELECTED; else e->fields[11]->Flags&=~GFLG_SELECTED; }
     if(e->fields[15]) {if(e->draft.metadata)e->fields[15]->Flags|=GFLG_SELECTED;else e->fields[15]->Flags&=~GFLG_SELECTED;}
     if(e->fields[14]) {if(e->draft.sound)e->fields[14]->Flags|=GFLG_SELECTED;else e->fields[14]->Flags&=~GFLG_SELECTED;}
+    if(e->fields[16]) {if(e->draft.notifications)e->fields[16]->Flags|=GFLG_SELECTED;else e->fields[16]->Flags&=~GFLG_SELECTED;}
     pref_background(e);
     AddGList(e->w,e->head,~0UL,-1,NULL);
     if(e->fields[1]) GT_SetGadgetAttrs(e->fields[1],e->w,NULL,GTST_String,e->draft.name,TAG_DONE);

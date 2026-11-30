@@ -6,9 +6,16 @@ from pathlib import Path
 import re
 ROOT=Path(__file__).resolve().parents[1]
 
+def validate_version(data,app_version):
+    # Evidence remains attached to the version actually tested after a development bump.
+    def number(value):
+        if not isinstance(value,str) or not re.fullmatch(r'\d+\.\d+(?:\.\d+)?',value):raise ValueError('Invalid compatibility/app version')
+        values=tuple(int(part) for part in value.split('.'));return values+(0,)*(3-len(values))
+    if data.get('schema')!=1 or number(data.get('version'))>number(app_version):raise ValueError('Compatibility evidence cannot claim a future app version')
+
 def outputs(root=ROOT):
     source=root/'docs/compatibility.json';raw=source.read_text();data=json.loads(raw)
-    if data.get('schema')!=1 or data.get('version')!=(root/'VERSION').read_text().strip():raise ValueError('Compatibility version does not match the app')
+    validate_version(data,(root/'VERSION').read_text().strip())
     ids=[row['id'] for row in data['clients']]
     if len(ids)!=len(set(ids)) or not ids:raise ValueError('Invalid compatibility client inventory')
     result={root/'public-web/includes/compatibility.json':raw}

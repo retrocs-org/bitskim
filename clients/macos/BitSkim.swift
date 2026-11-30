@@ -41,6 +41,7 @@ private func text<T>(_ value: T) -> String {
 struct Peer: Identifiable, Equatable {
     let id: String, name: String, platform: String, address: String
     let port: UInt16
+    var favoriteIndex: Int? = nil
     var features: UInt32 = 0
     var receiverLimits = "Capabilities checked when connecting"
     var symbolName: String {
@@ -103,6 +104,7 @@ final class CollectionTable: NSObject, NSTableViewDataSource {
 
 final class ClientModel: ObservableObject {
     @Published var peers: [Peer] = []
+    @Published var favorites: [Peer] = []
     @Published var status = "Starting BitSkim…"
     @Published var filename = ""
     @Published var fraction = 0.0
@@ -171,11 +173,13 @@ final class ClientModel: ObservableObject {
     private var retainedListKey = ""
 
     @Published var testAddress = ""
+    @Published var testInterface = ""
     func configureFolders(_ client: OpaquePointer) {
         let directory = storageDirectory
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             _ = bs_folders_configure(client, directory.appendingPathComponent("folders.dat").path)
+            if bs_favorites_configure(client,directory.appendingPathComponent("favorites.dat").path) == 0 { startupError = String(cString:bs_user_error(client)) }
         } catch { self.error("Could not save recent folders.") }
     }
     func recentFolder(_ incoming: Bool) -> String {
@@ -185,7 +189,19 @@ final class ClientModel: ObservableObject {
     }
     func testConnection() {
         guard let engine else { return }
-        if bs_network_test(engine, testAddress, 0) == 0 { error(String(cString: bs_user_error(engine))) }
+        if bs_network_test_from(engine, testAddress, 0, testInterface) == 0 { error(String(cString: bs_user_error(engine))) }
+    }
+    func supportReport(_ flags: UInt32) -> String {
+        guard let engine else { return "" }; var bytes=[CChar](repeating:0,count:16384)
+        return bs_support_report(engine,flags,&bytes,bytes.count) != 0 ? String(cString:bytes) : ""
+    }
+    func recoveryReport() -> String {
+        guard let engine else { return "" }; var bytes=[CChar](repeating:0,count:2048)
+        _ = bs_transfer_center(engine,&bytes,bytes.count); return String(cString:bytes)
+    }
+    func connectionGuide() -> String {
+        guard let engine else { return "" }; var bytes=[CChar](repeating:0,count:2048)
+        _ = bs_connection_guide(engine,&bytes,bytes.count); return String(cString:bytes)
     }
     func diagnostics() -> String {
         guard let engine else { return startupError }
@@ -426,6 +442,12 @@ final class ClientModel: ObservableObject {
         }
         found.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         if peers != found { peers = found }
+        let saved = (0..<Int(bs_favorite_count(engine))).compactMap { index -> Peer? in
+            var p=BSPeer(); guard bs_favorite_item(engine,Int32(index),&p) != 0 else{return nil}
+            let identity=text(p.id),address=text(p.address)
+            return Peer(id:identity.isEmpty ? "favorite:\(index)" : identity+":"+address,name:text(p.name),platform:text(p.platform),address:address,port:p.port,favoriteIndex:index,receiverLimits:"Saved address; availability and identity are checked when connecting")
+        }
+        if favorites != saved { favorites=saved }
     }
 
     var computers: [PeerComputer] { PeerComputer.grouped(peers) }
@@ -464,13 +486,23 @@ final class ClientModel: ObservableObject {
         var bytes = [CChar](repeating: 0, count: 65)
         if bs_generate_pairing_key(&bytes) != 0 { pairingKey = String(cString: bytes) }
     }
+    func saveFavorite(_ peer: Peer) {
+        guard let engine else{return};var saved=BSPeer()
+        func store<T>(_ value:String,_ field:inout T){withUnsafeMutableBytes(of:&field){buffer in let bytes=Array(value.utf8);for i in buffer.indices {buffer[i]=0};for (i,byte) in bytes.prefix(buffer.count-1).enumerated(){buffer[i]=byte}}}
+        store(peer.id.count>32 ? String(peer.id.prefix(32)) : "",&saved.id);store(peer.name,&saved.name);store(peer.platform,&saved.platform);store(peer.address,&saved.address);saved.port=peer.port
+        if bs_favorite_put(engine,&saved)==0 {error(String(cString:bs_user_error(engine)))}
+    }
+    func favoriteComputer(_ computer:PeerComputer){chooseEndpoint(computer){[weak self] peer in self?.saveFavorite(peer)}}
+    func saveManualFavorite(){guard let port=UInt16(manualPort),port>0 else{error("Enter a valid port.");return};saveFavorite(Peer(id:"manual",name:manualIP,platform:"Manual connection",address:manualIP,port:port))}
+    func removeFavorite(_ peer:Peer){guard let engine,let index=peer.favoriteIndex else{return};if bs_favorite_remove(engine,Int32(index))==0 {error(String(cString:bs_user_error(engine)))}}
     func send(_ url: URL, to peer: Peer) {
         guard let engine else { error(startupError); return }
         guard securityMode == transportMode else { error("Save your encryption preferences before sending."); return }
         guard bs_status(engine)!.pointee.active == 0, bs_queue_scanning(engine) == 0 else { error("A transfer is already in progress."); return }
         let wasPaused = bs_queue_count(engine) > 0 && bs_queue_paused(engine) != 0
         let result: Int32
-        if peer.id.count > 32 { result = bs_queue_peer_address(engine, String(peer.id.prefix(32)), peer.address, peer.port, url.path) }
+        if let index=peer.favoriteIndex {result=bs_queue_favorite(engine,Int32(index),url.path)}
+        else if peer.id.count > 32 { result = bs_queue_peer_address(engine, String(peer.id.prefix(32)), peer.address, peer.port, url.path) }
         else { result = bs_queue_address(engine, peer.address, peer.port, url.path) }
         if result == 0 { error(String(cString: bs_user_error(engine))) }
         else if !wasPaused { bs_queue_continue(engine) }
@@ -622,6 +654,24 @@ final class ClientModel: ObservableObject {
         guard let engine else { return "" };var bytes=[CChar](repeating:0,count:256)
         _ = bs_destination_space_report(engine,destination,collection ? 1 : 0,&bytes,bytes.count);return String(cString:bytes)
     }
+    private func previewDestination(_ url:URL,resume:Bool,serial:UInt,completion:@escaping ()->Void){
+        guard let engine,offerMatches(serial) else{return}
+        guard bs_preflight_begin(engine,url.path,resume ? 1:0) != 0 else{let reason=String(cString:bs_user_error(engine));bs_decline(engine);error(reason);return}
+        let state=DestinationPreviewState(engine:engine,serial:serial,total:Int(bs_batch_count(engine)-bs_batch_index(engine)))
+        let alert=NSAlert();alert.messageText="Review destination changes";alert.informativeText=url.path
+        let host=NSHostingView(rootView:DestinationPreviewRows(state:state,theme:theme));host.frame=NSRect(x:0,y:0,width:620,height:380);alert.accessoryView=host
+        alert.addButton(withTitle:resume ? "Verify and resume":"Receive collection");alert.addButton(withTitle:"Decline");alert.buttons[0].isEnabled=false
+        var scanner:Timer?
+        scanner=Timer.scheduledTimer(withTimeInterval:0.1,repeats:true){[weak self] timer in
+            guard self?.offerMatches(serial)==true else{timer.invalidate();if let parent=alert.window.sheetParent{parent.endSheet(alert.window,returnCode:.abort)};return}
+            state.refresh();alert.buttons[0].isEnabled=state.ready
+        }
+        incomingAlert=alert
+        presentIncomingAlert(alert,serial:serial){[weak self,state] response in
+            scanner?.invalidate();guard let self,self.offerMatches(serial) else{return}
+            if response == .alertFirstButtonReturn && state.ready {completion()}else{bs_decline(engine)}
+        }
+    }
     private func incomingBatch(peer: String) {
         guard let engine else { return }
         bs_conflict_policy(engine, Int32(conflictPolicy))
@@ -631,9 +681,11 @@ final class ClientModel: ObservableObject {
         let receive: (URL) -> Void = { [weak self] url in
             guard let self, let engine = self.engine, bs_transfer_serial(engine) == serial,
                   bs_status(engine)!.pointee.awaiting_decision != 0 else { return }
-            if (recoverExisting ? bs_accept_batch_resume(engine, url.path) : bs_accept_batch(engine, url.path)) == 0 {
-                let reason = String(cString: bs_user_error(engine)); bs_decline(engine); self.error(reason)
+            let accept: ()->Void = { [weak self] in
+                if (recoverExisting ? bs_accept_batch_resume(engine,url.path) : bs_accept_batch(engine,url.path)) == 0 {let reason=String(cString:bs_user_error(engine));bs_decline(engine);self?.error(reason)}
             }
+            if self.automaticallyAcceptCurrent { accept() }
+            else { self.previewDestination(url,resume:recoverExisting,serial:serial,completion:accept) }
         }
         let choose: () -> Void = { [weak self] in
             guard let self, let engine = self.engine, bs_transfer_serial(engine) == serial,
@@ -789,6 +841,7 @@ struct PeerTile: View {
             .contentShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
+        .contextMenu { Button("Save address to Favorites"){model.favoriteComputer(computer)} }
         .onHover { tile.hovered = $0 }
         .onDrop(of: [UTType.fileURL.identifier], isTargeted: $tile.targeted) { model.drop($0, on: computer) }
         .help("Click or drop a file or directory to send to \(peer.name)\n\(peer.transferFeatures)")
@@ -803,7 +856,7 @@ struct MainView: View {
             HStack(spacing: 8) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 30, height: 30)
                 Text("BitSkim").font(.system(size: 17, weight: .semibold, design: .rounded))
-                Text("0.2").font(.system(size: 9, design: .monospaced)).foregroundStyle(model.theme.muted)
+                Text("0.3").font(.system(size: 9, design: .monospaced)).foregroundStyle(model.theme.muted)
                 Spacer()
                 if model.keepInMenuBar {
                     Button { model.hideWindow?() } label: { Image(systemName: "menubar.arrow.up.rectangle") }
@@ -821,6 +874,16 @@ struct MainView: View {
                 Button("Connect by IP") { model.manual = true }.font(.system(size: 11))
             }.buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 13).padding(.bottom, 8)
             ScrollView {
+                if !model.favorites.isEmpty {
+                    VStack(alignment:.leading,spacing:8){
+                        Text("FAVORITES").font(.caption).foregroundStyle(model.theme.muted)
+                        ForEach(model.favorites){peer in HStack{
+                            Button {model.chooseFile(for:peer)} label:{VStack(alignment:.leading){Text(peer.name);Text(peer.endpointLabel).font(.caption.monospaced()).foregroundStyle(model.theme.muted)}}.buttonStyle(.plain)
+                            Spacer();Button {model.removeFavorite(peer)} label:{Image(systemName:"star.slash")}.help("Remove favorite").accessibilityLabel("Remove favorite \(peer.name)")
+                        }}
+                        Text("Saved addresses are checked when connecting. Saving does not trust a device.").font(.caption).foregroundStyle(model.theme.muted)
+                    }.padding(16)
+                }
                 if model.peers.isEmpty {
                     VStack(spacing: 9) {
                         Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 25, weight: .ultraLight)).foregroundStyle(model.theme.accent)
@@ -867,6 +930,7 @@ struct MainView: View {
                 Text("BitSkim must be running on the other computer.").font(.system(size: 11)).foregroundStyle(model.theme.muted)
                 TextField("IPv4 address", text: $model.manualIP)
                 HStack { Text("Port").font(.system(size: 11)); TextField("Port", text: $model.manualPort).frame(width: 80) }
+                Button("Save address to Favorites"){model.saveManualFavorite()}
                 HStack { Spacer(); Button("Cancel") { model.manual = false }; Button("Choose File…") { model.manual = false; model.sendManual() }.keyboardShortcut(.defaultAction) }
             }.padding(20).frame(width: 320).foregroundStyle(model.theme.text).background(model.theme.base)
                 .preferredColorScheme(model.theme.dark ? .dark : .light).tint(model.theme.accent)
@@ -957,12 +1021,12 @@ struct PreferencesView: View {
                         Text("Direct local transfers. No account required.")
                             .font(.system(size: 10)).foregroundStyle(model.theme.muted)
                     }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
-                } label: { Text("About BitSkim 0.2").font(.system(size: 11, weight: .semibold)) }
+                } label: { Text("About BitSkim 0.3").font(.system(size: 11, weight: .semibold)) }
             }.padding(18).font(.system(size: 11))
         }
         Divider()
         HStack {
-            Text("BitSkim 0.2").font(.system(size: 9)).foregroundStyle(model.theme.muted)
+            Text("BitSkim 0.3").font(.system(size: 9)).foregroundStyle(model.theme.muted)
             Spacer()
             Button("Save Preferences") { model.savePreferences() }.keyboardShortcut("s", modifiers: .command)
             Button("Close") { model.savePreferences(); close() }
@@ -979,11 +1043,20 @@ struct PreferencesView: View {
 
 struct TransferToolsView: View {
     @ObservedObject var model: ClientModel
+    @State private var supportOpen = false
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack { Text("Transfer tools").font(.title2); Spacer(); Button("Close") { model.tools = false }.keyboardShortcut(.cancelAction) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    DisclosureGroup("Transfer recovery") {
+                        Text(model.recoveryReport()).font(.system(.caption,design:.monospaced)).textSelection(.enabled)
+                        if let engine = model.engine {
+                            if bs_error_actions(engine) & UInt32(BS_ERROR_RETRY) != 0 { Button("Retry outgoing file") { if bs_error_retry(engine)==0 {model.error(String(cString:bs_user_error(engine)))} } }
+                            if model.queuePaused && model.queued>0 { Button("Continue reviewed queue") { bs_queue_continue(engine) } }
+                        }
+                    }
+                    Button("Preview a support report…") { supportOpen = true }
                     Picker("Existing files", selection: $model.conflictPolicy) {
                         Text("Rename safely").tag(0); Text("Skip").tag(1); Text("Replace").tag(2)
                     }.onChange(of: model.conflictPolicy) { value in if let engine = model.engine { bs_conflict_policy(engine, Int32(value)) } }
@@ -1001,7 +1074,12 @@ struct TransferToolsView: View {
                     Toggle("Preserve file dates, retro metadata and .info files",isOn:$model.retroMetadata).disabled(model.active || model.queued>0).onChange(of:model.retroMetadata){_ in model.savePreferences()}
                     Text("Optional Amiga attributes/comments and RISC OS filetypes. Other systems retain a bound .bskmeta companion for onward transfer.").font(.caption)
                     Divider(); Text("Network status").font(.headline)
+                    Picker("Local address for this test",selection:$model.testInterface) {
+                        Text("Automatic route").tag("")
+                        ForEach(model.invitationAddresses,id:\.self) { Text($0).tag($0) }
+                    }
                     HStack { TextField("IPv4 address or IPv4:port", text: $model.testAddress); Button("Test connection") { model.testConnection() } }
+                    Text(model.connectionGuide()).font(.caption).textSelection(.enabled)
                     Text(model.diagnostics()).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     if !model.peers.isEmpty {
                         Divider(); Text("Nearby computer compatibility").font(.headline)
@@ -1025,6 +1103,7 @@ struct TransferToolsView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }.padding(20).frame(width: 600, height: 600).foregroundStyle(model.theme.text).background(model.theme.base)
+        .sheet(isPresented:$supportOpen){SupportReportView(model:model,open:$supportOpen)}
         .sheet(isPresented:$model.invitationOpen){VStack(spacing:14){Text("Connect a phone").font(.title2);Picker("LAN address",selection:$model.invitationAddress){ForEach(model.invitationAddresses,id:\.self){Text($0).tag($0)}};Button("Generate invitation"){model.makeInvitation()};TimelineView(.periodic(from:.now,by:1)){context in if context.date<model.invitationExpires,let image=model.invitationImage {Image(nsImage:image).interpolation(.none).resizable().frame(width:300,height:300).padding(16).background(Color.white);Text("Expires in \(Int(model.invitationExpires.timeIntervalSince(context.date))) seconds")}else if !model.invitationText.isEmpty {Text("Invitation expired. Generate a new code.")}};Text("Scan in BitSkim. The code checks this device’s identity; you still approve incoming files.").font(.caption);Button("Close"){model.invitationOpen=false;model.invitationImage=nil;model.invitationText=""}}.padding(24).frame(width:400)}
     }
 }
@@ -1040,4 +1119,53 @@ struct RetainedFilesView: View {
                 HStack { Button("Close",action:model.closeRetainedFiles).keyboardShortcut(.cancelAction);Spacer();Button("Remove reviewed partials…",action:model.removeRetainedFiles).disabled(model.retainedPhase != 2 || model.retainedCount == 0 || model.active || model.queued > 0) }
             }.padding(20).frame(width:620,height:500).foregroundStyle(model.theme.text).background(model.theme.base)
     }
+}
+
+struct SupportReportView: View {
+    @ObservedObject var model: ClientModel
+    @Binding var open: Bool
+    @State private var names = false
+    @State private var addresses = false
+    @State private var paths = false
+    @State private var preview = ""
+    private var flags: UInt32 { (names ? 1 : 0) | (addresses ? 2 : 0) | (paths ? 4 : 0) }
+    private func refresh() { preview = model.supportReport(flags) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack { Text("Share a support report").font(.title2); Spacer(); Button("Close") { open = false }.keyboardShortcut(.cancelAction) }
+            Text("Preview exactly what you will share. Device names, addresses and file paths are redacted unless you include them. Credentials, pairing codes and device IDs are always excluded. Nothing is uploaded automatically.")
+            Toggle("Include hostnames", isOn: $names)
+            Toggle("Include network addresses", isOn: $addresses)
+            Toggle("Include paths and filenames", isOn: $paths)
+            ScrollView { Text(preview.isEmpty ? "Report unavailable." : preview).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading) }
+                .padding(12).background(model.theme.surface).cornerRadius(8)
+            HStack {
+                Button("Refresh preview") { refresh() }
+                Spacer()
+                Button("Copy preview") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(preview, forType: .string) }.disabled(preview.isEmpty)
+                Button("Save preview…") {
+                    let report = preview
+                    let panel = NSSavePanel(); panel.nameFieldStringValue = "BitSkim-support.txt"
+                    panel.begin { response in
+                        guard response == .OK, let url = panel.url else { return }
+                        do { try report.write(to: url, atomically: true, encoding: .utf8) }
+                        catch { model.error("Could not save the support report: \(error.localizedDescription)") }
+                    }
+                }.disabled(preview.isEmpty)
+            }
+        }.padding(24).frame(width:600,height:640).foregroundStyle(model.theme.text).background(model.theme.base)
+            .onAppear { refresh() }.onChange(of:flags) { _ in refresh() }
+    }
+}
+
+final class DestinationPreviewState:ObservableObject {
+    let engine:OpaquePointer,serial:UInt,total:Int
+    @Published var checked=0;@Published var summary="Checking destination…";@Published var ready=false
+    init(engine:OpaquePointer,serial:UInt,total:Int){self.engine=engine;self.serial=serial;self.total=total}
+    func refresh(){var p=BSPreflightProgress();guard bs_transfer_serial(engine)==serial,bs_preflight_progress(engine,&p) != 0 else{return};if checked != Int(p.checked){checked=Int(p.checked)};let good=p.complete != 0 && p.blocked==0;if ready != good{ready=good};var bytes=[CChar](repeating:0,count:1024);_ = bs_preflight_summary(engine,&bytes,bytes.count);let report=String(cString:bytes);if summary != report{summary=report}}
+    func row(_ index:Int)->String {var item=BSPreflightItem();guard bs_transfer_serial(engine)==serial,bs_preflight_item(engine,Int32(index),&item) != 0 else{return "Checking entry \(index+1)…"};let flags=item.flags;let notes=[(BS_PREFLIGHT_RENAMED,"renamed"),(BS_PREFLIGHT_EXISTS,"existing"),(BS_PREFLIGHT_COLLISION,"possible name/case collision"),(BS_PREFLIGHT_SKIP,"skip"),(BS_PREFLIGHT_BLOCKED,"blocked")].compactMap{flags & UInt32($0.0) != 0 ? $0.1:nil};return text(item.source)+" → "+text(item.destination)+(notes.isEmpty ? "":" · "+notes.joined(separator:", "))}
+}
+struct DestinationPreviewRows:View {
+    @ObservedObject var state:DestinationPreviewState;let theme:AppTheme
+    var body:some View{VStack(alignment:.leading){Text(state.summary).font(.caption);ScrollView{LazyVStack(alignment:.leading,spacing:10){ForEach(0..<state.total,id:\.self){index in Text(state.row(index)).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)}}}}.padding(12).foregroundStyle(theme.text).background(theme.base).preferredColorScheme(theme.dark ? .dark:.light)}
 }

@@ -1,4 +1,4 @@
-# BitSkim 0.2 for Windows
+# BitSkim 0.3 for Windows
 
 Project repository: [retrocs-org/bitskim](https://github.com/retrocs-org/bitskim). Website: [bitskim.retrocs.org](https://bitskim.retrocs.org).
 
@@ -69,7 +69,7 @@ For an isolated NSIS installation:
 NSISDIR=/path/to/nsis/share/nsis MAKENSIS=/path/to/makensis ./scripts/build-windows-installer.sh
 ```
 
-Set NSISDIR only when your makensis installation needs that data-directory override. Output: `outputs/BitSkim-0.2-Windows10-x64-Setup.exe`. Setup installs in Program Files for all users, unsigned and has an uninstaller; it does not install a login item or firewall rule. NSIS 3.13 is the recorded packaging tool, not a promise that every NSIS version has been tested.
+Set NSISDIR only when your makensis installation needs that data-directory override. Output: `outputs/BitSkim-0.3-Windows10-x64-Setup.exe`. Setup installs in Program Files for all users, unsigned and has an uninstaller; it does not install a login item or firewall rule. NSIS 3.13 is the recorded packaging tool, not a promise that every NSIS version has been tested.
 
 Portable ZIP creation is part of `python3 scripts/package.py`, which currently requires all primary platform builds, not only Windows. See [BUILDING.md](BUILDING.md) for source fingerprints and existing setup/DMG dependencies.
 
@@ -111,7 +111,7 @@ For an isolated native migration/update/tamper/delete check, run `python3 script
 
 ## Build identity and retained partial files
 
-About/Settings and Diagnostics display the source build fingerprint alongside version 0.2. It identifies the source contents, including uncommitted edits, independently of checkout path or Git history. Direct compiler invocations that omit the generated identity header are explicitly labeled as unidentified. Regenerate builds with the supplied scripts after source changes. Different target configurations may share a source ID; it is not a binary checksum.
+About/Settings and Diagnostics display the source build fingerprint alongside version 0.3. It identifies the source contents, including uncommitted edits, independently of checkout path or Git history. Direct compiler invocations that omit the generated identity header are explicitly labeled as unidentified. Regenerate builds with the supplied scripts after source changes. Different target configurations may share a source ID; it is not a binary checksum.
 
 Open **Retained partial files** from Settings/Preferences or Linux Transfer tools. Desktop clients let you choose a receive folder; mobile clients review Received. The bounded scan lists recognized checkpoint pairs and their disk usage. Review every listed entry, then confirm **Remove reviewed partials** to discard that resume progress. Completed files, unrecognized files, links and changed/locked checkpoints are kept. Older unmarked checkpoints and volumes that cannot store the local marker are excluded from cleanup; they remain usable for resume. Transfers or queued work prevent cleanup; any intervening transfer requires another scan. Closing the review stops further cleanup. A limit notice means only the listed files were reviewed; other files are kept.
 

@@ -1,14 +1,35 @@
 #!/usr/bin/env python3
-"""Check the classic Mac port prerequisites; this does not produce a transfer client."""
-import argparse,os,subprocess
+"""Compile the open MacTCP declarations and PowerPC ABI checks; no native test."""
+import argparse, subprocess
 from pathlib import Path
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('--toolchain',type=Path,default=Path.home()/'Development/tools/classic-mac/build/toolchain');p.add_argument('--interfaces',type=Path,default=os.environ.get('CLASSIC_MAC_INTERFACES'));a=p.parse_args();compiler=a.toolchain/'bin/powerpc-apple-macos-gcc'
-if not compiler.is_file():raise SystemExit('Build shared Retro68 first: python3 scripts/bootstrap-classic-mac.py')
-subprocess.run([str(compiler),'--version'],check=True)
-if not a.interfaces:raise SystemExit('Classic Mac networking SDK missing. Supply --interfaces PATH to your Universal Interfaces 3.x CIncludes. The bundled Multiversal Interfaces lack Open Transport; no network client is advertised.')
-headers=a.interfaces.expanduser().resolve()
-for name in ('OpenTransport.h','OpenTptInternet.h','Files.h'):
- if not (headers/name).is_file():raise SystemExit('Missing SDK header: '+str(headers/name))
-code='#include <OpenTransport.h>\n#include <OpenTptInternet.h>\n#include <Files.h>\nint check(void){InetAddress a;return OTInitInetAddress(&a,46440,0); }\n'
-subprocess.run([str(compiler),'-x','c','-I'+str(headers),'-fsyntax-only','-'],input=code,text=True,check=True)
-print('SDK header check passed. Open Transport adapters, safe HFS file operations and native transfers still need implementation/acceptance; this is not a release build.')
+
+def main():
+    root = Path.home() / 'Development/tools/classic-mac'
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--toolchain', type=Path, default=root/'build/toolchain')
+    parser.add_argument('--interfaces', type=Path)
+    args = parser.parse_args()
+    compiler = args.toolchain.expanduser().resolve()/'bin/powerpc-apple-macos-gcc'
+    if not compiler.is_file():
+        parser.error('Build shared Retro68 first: python3 scripts/bootstrap-classic-mac.py')
+    headers = args.interfaces.expanduser().resolve() if args.interfaces else root/'generated-mactcp/CIncludes'
+    if not args.interfaces:
+        source = root/'Retro68/multiversal'
+        if not (source/'defs/MacTCP.yaml').is_file():
+            parser.error('The shared Multiversal checkout lacks MacTCP definitions')
+        subprocess.run(['ruby','make-multiverse.rb','-G','CIncludes','-o',str(headers.parent)],cwd=source,check=True)
+    if not (headers/'Multiverse.h').is_file():
+        parser.error('Expected generated MacTCP declarations in Multiverse.h')
+    code = """#include <stddef.h>
+#include <Multiverse.h>
+typedef char result_offset[(offsetof(TCPiopb,ioResult)==16)?1:-1];
+typedef char params_offset[(offsetof(TCPiopb,csParam)==32)?1:-1];
+typedef char block_size[(sizeof(TCPiopb)==102)?1:-1];
+int check(void){TCPiopb p; p.csCode=TCPCreate; return p.csCode;}
+"""
+    subprocess.run([str(compiler),'-x','c','-Wall','-Wextra','-Werror','-I'+str(headers),'-fsyntax-only','-'],input=code,text=True,check=True)
+    print('PASS: PowerPC MacTCP declarations and parameter-block ABI assertions')
+    print('Native driver, TCP and HFS validation remains pending. Build with python3 scripts/build-classic-mac.py')
+
+if __name__ == '__main__':
+    main()

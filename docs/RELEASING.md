@@ -6,8 +6,8 @@ Use Python 3.9+ from the project root. `scripts/release.py` builds once, prepare
 
 ## Release rules
 
-- BitSkim remains **0.2** until a version change is agreed. VERSION, application metadata, changelog, notes and package names must agree. A tag override does not change application versions.
-- New releases use the unprefixed version tag, `0.2`, and the same release title. Pass `--tag 0.2` explicitly; the default is also `0.2`. Do not publish a new 0.2 build under an older release tag.
+- BitSkim remains **0.3** until a version change is agreed. VERSION, application metadata, changelog, notes and package names must agree. A tag override does not change application versions.
+- New releases use the unprefixed version tag, `0.3`, and the same release title. Pass `--tag 0.3` explicitly; the default is also `0.3`. Do not publish a new 0.3 build under an older release tag.
 - Both repositories must receive the same annotated tag object and source commit. Published tags are never moved, force-pushed or recreated. Fetch an existing tag locally before resuming from a different checkout.
 - Repository releases are **normal/latest releases**, not prereleases. GitHub uploads through an unpublished draft, then explicitly sets `draft: false`, `prerelease: false` and `make_latest: "true"`. GitLab uses a current release date and checks its latest-release endpoint. Both hosts' latest endpoints must identify the selected tag.
 - Platform validation labels remain factual. A normal release can contain a documented experimental client; it does not certify that client's hardware compatibility. The iOS and Android development clients remain source-only and are excluded from the binary inventory.
@@ -46,7 +46,7 @@ Override with `BITSKIM_RELEASE_CONFIG` or `--config /path/to/settings.json`. Kee
 }
 ```
 
-Replace the example internal destination locally. Optional `github_git`/`gitlab_git` select the matching HTTPS or ordinary SSH Git destination; each must identify the same repository as its HTTPS API URL. Empty `source_branch` uses the current branch. Set `aminet: true` and a real public uploader email to generate the separate Aminet submission during preparation. Author/uploader text must be ASCII.
+Replace the example internal destination locally. Optional `github_git`/`gitlab_git` select the matching HTTPS or ordinary SSH Git destination; each must identify the same repository as its HTTPS API URL. Empty `source_branch` uses the current branch. Set `aminet: true` and a real public uploader email to generate the separate Aminet submission during preparation. Optional `aminet_replaces` lists exact obsolete BitSkim archive paths (see [AMINET.md](AMINET.md)); leave it empty for ordinary same-name updates. Author/uploader text must be ASCII.
 
 Allowed `env` keys are:
 
@@ -111,7 +111,7 @@ The tool rejects source-input symbolic links, common credential filenames and to
 `docs/RELEASE-NOTES.md` is the Markdown description sent unchanged to both hosts. It must contain:
 
 ```markdown
-# BitSkim 0.2
+# BitSkim 0.3
 
 Short application description.
 
@@ -129,7 +129,7 @@ Public source, exact tagged release, licence and dependency notices.
 
 ## Version Changelog
 
-### 0.2
+### 0.3
 
 #### Features
 
@@ -154,28 +154,28 @@ After committing the reviewed release inputs and checking source destinations, u
 
 ```sh
 python3 scripts/release.py plan
-python3 scripts/release.py build --output outputs/release-0.2-new --verbose
-python3 scripts/release.py check --output outputs/release-0.2-new
-python3 scripts/release.py prepare --output outputs/release-0.2-new \
-  --tag 0.2 --notes docs/RELEASE-NOTES.md
+python3 scripts/release.py build --output outputs/release-0.3-new --verbose
+python3 scripts/release.py check --output outputs/release-0.3-new
+python3 scripts/release.py prepare --output outputs/release-0.3-new \
+  --tag 0.3 --notes docs/RELEASE-NOTES.md
 ```
 
-Review the manifest, notes, all packages/checksums and retained copies under `outputs/release-0.2-new/release/`, then explicitly publish:
+Review the manifest, notes, all packages/checksums and retained copies under `outputs/release-0.3-new/release/`, then explicitly publish:
 
 ```sh
-python3 scripts/release.py publish --output outputs/release-0.2-new \
-  --tag 0.2 --notes docs/RELEASE-NOTES.md \
+python3 scripts/release.py publish --output outputs/release-0.3-new \
+  --tag 0.3 --notes docs/RELEASE-NOTES.md \
   --to gitlab,github --confirm-publish
 ```
 
 Publication uses the notes already bound into the prepared manifest; `--notes` selects input for preparation, not an override of prepared publication notes. `release` combines preparation and publication of an already verified build; it does not compile:
 
 ```sh
-python3 scripts/release.py release --output outputs/release-0.2-new \
-  --tag 0.2 --to gitlab,github --confirm-publish
+python3 scripts/release.py release --output outputs/release-0.3-new \
+  --tag 0.3 --to gitlab,github --confirm-publish
 ```
 
-These commands are for a new tag, never a way to replace conflicting published assets. Use `--tag-message "BitSkim 0.2 release"` during preparation to choose the annotation; publication uses that prepared annotation. A supplied publication annotation must match. Commit messages, tag names and tag annotations are separate values.
+These commands are for a new tag, never a way to replace conflicting published assets. Use `--tag-message "BitSkim 0.3 release"` during preparation to choose the annotation; publication uses that prepared annotation. A supplied publication annotation must match. Commit messages, tag names and tag annotations are separate values.
 
 `plan` prints steps without building or uploading. `build` requires a clean committed checkout, runs buffered host tests, compiles the desktop/classic clients, signs/notarizes the Mac artifacts, packages and validates downloads, builds/tests both required Linux architectures, and optionally refreshes configured local distribution mirrors. It does not compile/publish the mobile development clients. Dependencies and Apple notarization use the network; no release API tokens are fetched.
 
@@ -191,26 +191,27 @@ Release ZIP, LHA and tar.gz entries use the build host’s current date and time
 
 ## Repository asset inventory
 
-For 0.2, upload these seventeen packages and one matching `<filename>.sha256` each—**34 uploaded assets** on each host:
+For 0.3, upload these eighteen packages and one matching `<filename>.sha256` each—**36 uploaded assets** on each host:
 
 ```text
-BitSkim-0.2-macOS-arm64.zip
-BitSkim-0.2-macOS-arm64.dmg
-BitSkim-0.2-Windows10-x64.zip
-BitSkim-0.2-Windows10-x64-Setup.exe
-BitSkim-0.2-AmigaOS.zip
-BitSkim-0.2.lha
-BitSkim-0.2-DOS-mTCP.zip
-BitSkim-0.2-RISCOS3-ARM2.zip
-BitSkim-0.2-RISCOS3-StrongARM.zip
-BitSkim-0.2-Windows-Classic-x86.zip
-BitSkim-0.2-Atari-TOS-STinG-68000.zip
-BitSkim-0.2-Atari-MiNTNet-68000.zip
-BitSkim-0.2-Atari-MiNTNet-68060.zip
-BitSkim-0.2-Linux-arm64.tar.gz
-BitSkim-0.2-Linux-CLI-arm64.tar.gz
-BitSkim-0.2-Linux-x86_64.tar.gz
-BitSkim-0.2-Linux-CLI-x86_64.tar.gz
+BitSkim-0.3-macOS-arm64.zip
+BitSkim-0.3-macOS-arm64.dmg
+BitSkim-0.3-Windows10-x64.zip
+BitSkim-0.3-Windows10-x64-Setup.exe
+BitSkim-0.3-Windows3x-Setup.zip
+BitSkim-0.3-AmigaOS.zip
+BitSkim-0.3.lha
+BitSkim-0.3-DOS-mTCP.zip
+BitSkim-0.3-RISCOS3-ARM2.zip
+BitSkim-0.3-RISCOS3-StrongARM.zip
+BitSkim-0.3-Windows-Classic-x86.zip
+BitSkim-0.3-Atari-TOS-STinG-68000.zip
+BitSkim-0.3-Atari-MiNTNet-68000.zip
+BitSkim-0.3-Atari-MiNTNet-68060.zip
+BitSkim-0.3-Linux-arm64.tar.gz
+BitSkim-0.3-Linux-CLI-arm64.tar.gz
+BitSkim-0.3-Linux-x86_64.tar.gz
+BitSkim-0.3-Linux-CLI-x86_64.tar.gz
 ```
 
 Checksums contain the SHA-256 digest, two spaces, exact filename and newline. Upload identical package and checksum bytes to both hosts. Required dependency source/relink materials remain inside their respective binary packages.
@@ -220,6 +221,8 @@ The hosts supply tagged source ZIP/tar downloads. Local source ZIP/tar, website 
 Preparation retains exact upload copies at `<output>/release/publish/outputs/`. Hashes are checked before each destination and each upload. GitHub checks digest and size, reuses only matching assets and publishes its verified draft last. An incomplete existing public release is refused. GitLab uses versioned generic packages, downloads/hash-checks their bytes and links them from the normal release. Unexpected public assets/links and differing notes are refused. API writes reject redirects. The GitLab latest-release lookup accepts a read-only redirect only to the same HTTPS host and a verified release path in the same project; credentials are never forwarded to another download origin. `gh`/`glab` are not required.
 
 ## Aminet submission
+
+Follow [AMINET.md](AMINET.md) for every future submission. It maps the official uploading/readme rules to automated checks and the content/licensing review; re-read the linked official pages before publication in case their rules change.
 
 Aminet uses exactly these stable, case-sensitive names, without a version:
 
@@ -232,13 +235,15 @@ New Amiga LHAs are created with generic level-0 headers and slash-separated file
 
 The LHA is an unchanged copy of the verified versioned Amiga LHA; renaming must not rebuild it. The readme's Version field identifies the release. Do not upload other clients, the website, source ZIP or checksums as the Aminet application archive.
 
+The `Short:` description must be a single header value of at most **40 characters**, excluding `Short:` and alignment padding. The generator and submission checker reject a missing, empty, duplicate or overlong description before any FTP connection, including submissions from retained published releases. Keep the wording concise; do not wrap or silently truncate it. See [Aminet uploading instructions](http://wiki.aminet.net/Uploading_instructions).
+
 The generator writes ASCII/LF text, at most 76 columns, with these header fields in order: `Short`, `Author`, `Uploader`, `Type`, `Version`, `Architecture`, `Requires`, `Distribution`, `URL`. BitSkim uses category `comm/tcp` and architecture `m68k-amigaos >= 3.0.0`. The body contains the description, FEATURES, INSTALLATION, SOURCE AND LICENCE, and the complete VERSION CHANGELOG for every version in `CHANGELOG.MD`, including the latest. Version headings, dates and all entries are retained in changelog order, grouped as Features/Enhancements/Bugs; the initial 0.1 bullets appear under Features. Repository release descriptions continue to contain only their current-version changelog. Markdown syntax and decorative Unicode are removed. The uploader email is public.
 
 With `aminet: true` and uploader configured, ordinary release preparation creates `<output>/aminet/`. Review both files before selecting Aminet explicitly:
 
 ```sh
-python3 scripts/release.py publish --output outputs/release-0.2-new \
-  --tag 0.2 --to aminet --confirm-publish
+python3 scripts/release.py publish --output outputs/release-0.3-new \
+  --tag 0.3 --to aminet --confirm-publish
 ```
 
 Use `--to gitlab,github,aminet` for all three services. The standalone Amiga-only route remains available:
@@ -258,9 +263,9 @@ The standalone route uses `outputs/aminet/` by default and does not publish GitH
 If the selected output directory retains a completed GitHub/GitLab publication receipt and its checked upload copies, use the separate path:
 
 ```sh
-python3 scripts/release.py prepare-aminet --output outputs/release-0.2-new --tag 0.2
-python3 scripts/release.py publish --output outputs/release-0.2-new \
-  --tag 0.2 --to aminet --confirm-publish
+python3 scripts/release.py prepare-aminet --output outputs/release-0.3-new --tag 0.3
+python3 scripts/release.py publish --output outputs/release-0.3-new \
+  --tag 0.3 --to aminet --confirm-publish
 ```
 
 This creates `<output>/release/aminet-existing/` from the retained published LHA and `CHANGELOG.MD` at its recorded source commit. Working-tree edits do not rebuild or change that archive. It requires the matching repository-publication receipt and staged hashes; it does not download arbitrary remote assets or accept an unverified local replacement. The same route can submit a retained 0.1 publication by selecting its output directory and `--tag 0.1`.
@@ -271,7 +276,7 @@ Repository manifests, packages, tags and receipts stay unchanged. The separate A
 
 Aminet uses anonymous, unencrypted FTP to `main.aminet.net:21`, `/new`. The incoming listing must be readable and neither stable filename may already exist. The tool checks before publication and again immediately before transfer; it will not knowingly overwrite an unknown pending submission. FTP listing and upload are not an atomic server transaction, so a concurrent uploader can still race this check.
 
-The archive is sent first, readme last. Acknowledgement means **awaiting moderator review**, not public publication. Partial/uncertain uploads preserve their receipt and block automatic retry. Review the incoming server with Aminet administrators before recovery. Stable-name submissions do not automatically remove any older versioned Aminet entries.
+The archive is sent first, readme last. Acknowledgement means **awaiting moderator review**, not public publication. Partial/uncertain uploads preserve their receipt and block automatic retry. Review the incoming server with Aminet administrators before recovery. Stable-name submissions overwrite the same published filename after a version change. The tool checks published BitSkim names and requires explicit `Replaces:` entries for detected obsolete versioned filenames; it never sends FTP delete commands.
 
 ## Receipts, retries and corrections
 
@@ -308,7 +313,7 @@ After building, prepare isolated Windows fixtures using the configured NSIS tool
 python3 scripts/prepare-windows-installer-review.py --makensis /path/to/makensis
 ```
 
-In Windows, run `build/windows-installer-review/Run-wizard-review.cmd` and approve the administrator prompt. It stages its script/setup files locally before elevation. Only installers identified as `BitSkimInstallerTest` are accepted. It navigates Welcome, License, Components, Directory and Finish pages; checks cancellation, 0.1 upgrade, repeated/fresh 0.2 installation and uninstall; runs the installed native CoreCheck; and verifies preservation of unknown files, settings and received data. It never approves UAC automatically. A failed or unfamiliar page is left for inspection; the report is copied back as `wizard-review.log`. The silent-only runner remains available separately. Windows 10 needs its own native run.
+In Windows, run `build/windows-installer-review/Run-wizard-review.cmd` and approve the administrator prompt. It stages its script/setup files locally before elevation. Only installers identified as `BitSkimInstallerTest` are accepted. It navigates Welcome, License, Components, Directory and Finish pages; checks cancellation, 0.1 upgrade, repeated/fresh 0.3 installation and uninstall; runs the installed native CoreCheck; and verifies preservation of unknown files, settings and received data. It never approves UAC automatically. A failed or unfamiliar page is left for inspection; the report is copied back as `wizard-review.log`. The silent-only runner remains available separately. Windows 10 needs its own native run.
 
 The packaged Mac executable supports an isolated native startup/view check:
 
@@ -325,4 +330,4 @@ python3 scripts/check-macos-dmg.py --require-notarization --native-views \
 
 This mounts only its own read-only image, copies the app into a temporary installation directory and checks version, strict signatures, tickets and Gatekeeper. This is separate from a human drag-to-Applications review.
 
-For Amiga, keep the existing bridged Workbench session and its network settings. Use the unpacked `Builds:BitSkim/Install` package, review the displayed application/Prefs/shared destinations and settings preservation, and check the installed 0.2 app/preferences and discovery. Do not substitute a non-networked profile or silently change the running profile to obtain a pass. Keep native reports/screenshots locally; compiler and installer-flow tests do not establish a native GUI/network result.
+For Amiga, keep the existing bridged Workbench session and its network settings. Use the unpacked `Builds:BitSkim/Install` package, review the displayed application/Prefs/shared destinations and settings preservation, and check the installed 0.3 app/preferences and discovery. Do not substitute a non-networked profile or silently change the running profile to obtain a pass. Keep native reports/screenshots locally; compiler and installer-flow tests do not establish a native GUI/network result.

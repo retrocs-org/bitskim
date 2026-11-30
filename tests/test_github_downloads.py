@@ -35,22 +35,32 @@ class GitHubDownloads(unittest.TestCase):
   result=self.select([release('v0.2','2026-01-01',[])])
   self.assertEqual(result['release_version'],'0.2');self.assertTrue(result['source'].endswith('/v0.2.zip'))
  def test_all_client_asset_families(self):
-  names=['macOS-arm64.dmg','macOS-arm64.zip','Windows10-x64-Setup.exe','Windows10-x64.zip','AmigaOS.zip','DOS-mTCP.zip','RISCOS3-ARM2.zip','RISCOS3-StrongARM.zip','Atari-TOS-STinG-68000.zip','Atari-MiNTNet-68000.zip','Atari-MiNTNet-68060.zip','Windows-Classic-x86.zip']
+  names=['macOS-arm64.dmg','macOS-arm64.zip','Windows10-x64-Setup.exe','Windows10-x64.zip','AmigaOS.zip','DOS-mTCP.zip','RISCOS3-ARM2.zip','RISCOS3-StrongARM.zip','Atari-TOS-STinG-68000.zip','Atari-MiNTNet-68000.zip','Atari-MiNTNet-68060.zip','Windows-Classic-x86.zip','Windows3x-Setup.zip']
   result=self.select([release('0.1','2026-01-01',['BitSkim-0.1-'+n for n in names]+['BitSkim-0.1.lha'])])
-  self.assertEqual(len(result['clients']),13)
+  self.assertEqual(len(result['clients']),14)
  def test_cache_prevents_repeated_fetch_and_retains_last_known_on_error(self):
   data=[release('0.1','2026-01-01',['BitSkim-0.1.lha'])]
   with tempfile.TemporaryDirectory() as tmp:
    code='$d=json_decode(stream_get_contents(STDIN),true);$p='+json.dumps(tmp+'/cache.json')+';$n=0;$fetch=function()use(&$n,$d){$n++;return $d;};$a=bitskim_load_releases($fetch,$p,1000);$b=bitskim_load_releases($fetch,$p,1100);$c=bitskim_load_releases(function(){return null;},$p,2000);echo json_encode([$n,$a,$b,$c]);'
-   n,a,b,c=json.loads(self.php(code,data));self.assertEqual(n,1);self.assertEqual(a,b);self.assertEqual(a,c)
+   n,a,b,c=json.loads(self.php(code,data));self.assertEqual(n,1);self.assertEqual(a,b);self.assertEqual(a['clients'],c['clients']);self.assertEqual(c['freshness']['last_success'],1000);self.assertEqual(c['freshness']['last_attempt'],2000);self.assertTrue(c['freshness']['fetch_failed'])
+ def test_repeated_failed_refresh_never_advances_success_time(self):
+  data=[release('0.2','2026-01-01',['BitSkim-0.2.lha'])]
+  with tempfile.TemporaryDirectory() as tmp:
+   code='$d=json_decode(stream_get_contents(STDIN),true);$p='+json.dumps(tmp+'/cache.json')+';bitskim_load_releases(function()use($d){return $d;},$p,1000);bitskim_load_releases(function(){return null;},$p,2000);$c=bitskim_load_releases(function(){return null;},$p,3000);echo json_encode($c);'
+   result=json.loads(self.php(code,data));self.assertEqual(result['freshness']['last_success'],1000);self.assertTrue(result['freshness']['fetch_failed'])
+ def test_chooser_only_uses_existing_validated_assets(self):
+  data=[release('0.2','2026-01-01',['BitSkim-0.2-macOS-arm64.dmg'])]
+  code='require '+json.dumps(str(ROOT/'public-web/includes/catalog-ui.php'))+';$c=bitskim_select_releases(json_decode(stream_get_contents(STDIN),true));echo json_encode(bitskim_chooser_choices($c));'
+  result=json.loads(self.php(code,data));self.assertEqual(len(result),1);self.assertEqual(result[0]['cpu'],'arm64');self.assertNotIn('Intel',result[0]['label'])
+  self.assertEqual(json.loads(self.php(code,[])),[])
  def test_render_uses_github_links_and_checksum(self):
   data=[release('0.2','2026-01-01',['BitSkim-0.2.lha','BitSkim-0.2.lha.sha256'])]
-  html=self.php('$releaseCatalog=bitskim_select_releases(json_decode(stream_get_contents(STDIN),true));bitskim_client_card("AmigaOS","Available","Description",[["amiga-lha","LHA","downloads/BitSkim-0.1.lha"]]);',data)
+  html=self.php('$releaseCatalog=bitskim_select_releases(json_decode(stream_get_contents(STDIN),true));bitskim_client_card("AmigaOS","Available","Description",[["amiga-lha","LHA","downloads/BitSkim-0.2.lha"]]);',data)
   self.assertIn('Version 0.2',html);self.assertIn('SHA-256',html);self.assertNotIn('href="downloads/',html)
  def test_offline_fallback_links_directly_to_github(self):
-  html=self.php('$releaseCatalog=bitskim_select_releases([]);bitskim_client_card("AmigaOS","Available","Description",[["amiga-lha","LHA","downloads/BitSkim-0.1.lha"]]);')
-  self.assertIn('fallback',html);self.assertIn('https://github.com/retrocs-org/bitskim/releases/download/0.1/BitSkim-0.1.lha',html);self.assertNotIn('href="downloads/',html)
-  self.assertEqual(self.php('$releaseCatalog=bitskim_select_releases([]);echo bitskim_source_url();'),'https://github.com/retrocs-org/bitskim/archive/refs/tags/0.1.zip')
+  html=self.php('$releaseCatalog=bitskim_select_releases([]);bitskim_client_card("AmigaOS","Available","Description",[["amiga-lha","LHA","downloads/BitSkim-0.2.lha"]]);')
+  self.assertIn('fallback',html);self.assertIn('https://github.com/retrocs-org/bitskim/releases/download/0.2/BitSkim-0.2.lha',html);self.assertNotIn('href="downloads/',html)
+  self.assertEqual(self.php('$releaseCatalog=bitskim_select_releases([]);echo bitskim_source_url();'),'https://github.com/retrocs-org/bitskim/archive/refs/tags/0.2.zip')
 
  def test_linux_downloads_only_appear_for_published_assets(self):
   names=['BitSkim-0.2-Linux-'+suffix+'.tar.gz' for suffix in ('arm64','x86_64','CLI-arm64','CLI-x86_64')]
@@ -60,3 +70,10 @@ class GitHubDownloads(unittest.TestCase):
   self.assertEqual(json.loads(self.php(code,[])),[])
   links=json.loads(self.php(code,[release('0.2','2026-11-18',names[:1])]))
   self.assertEqual(len(links),1);self.assertEqual(links[0][0],'linux-arm64')
+
+ def test_win16_links_require_an_actual_published_setup_asset(self):
+  name='BitSkim-0.3-Windows3x-Setup.zip';code='require '+json.dumps(str(ROOT/'public-web/includes/catalog-ui.php'))+';$c=bitskim_select_releases(json_decode(stream_get_contents(STDIN),true));echo json_encode(bitskim_chooser_choices($c));'
+  self.assertEqual(json.loads(self.php(code,[])),[])
+  result=json.loads(self.php(code,[release('0.3','2026-11-29',[name,name+'.sha256'])]))
+  self.assertEqual(len(result),1);self.assertEqual(result[0]['os'],'win16');self.assertEqual(result[0]['cpu'],'8086')
+  self.assertTrue(result[0]['url'].endswith('/'+name));self.assertTrue(result[0]['checksum'].endswith('.sha256'))

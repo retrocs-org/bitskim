@@ -9,7 +9,7 @@ class BuildIdentity(unittest.TestCase):
  def test_independent_of_path_generated_outputs_and_git(self):
   with tempfile.TemporaryDirectory() as tmp:
    roots=[Path(tmp)/name for name in ('one','two')]
-   for root in roots:(root/'core').mkdir(parents=True);(root/'VERSION').write_text('0.2');(root/'core/source.c').write_text('same source')
+   for root in roots:(root/'core').mkdir(parents=True);(root/'VERSION').write_text('0.3');(root/'core/source.c').write_text('same source')
    before=[source_hash(root) for root in roots];headers=[write_identity(root).read_text() for root in roots]
    self.assertEqual(headers[0],headers[1]);self.assertEqual(before,[source_hash(root) for root in roots]);self.assertNotIn(str(roots[0]),headers[0])
    (roots[1]/'core/source.c').write_text('changed source');self.assertNotEqual(write_identity(roots[1]).read_text(),headers[0])

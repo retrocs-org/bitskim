@@ -23,7 +23,7 @@ typedef unsigned long ULONG;
 static char client_name[64],installation[33],download[512];
 static char archive_prefs[1024]="ENVARC:BitSkim.prefs";
 static char live_prefs[1024]="ENV:BitSkim.prefs";
-static int theme_index=BS_THEME_DEFAULT,visible,receiving,auto_accept,ask_location,start_iconified,close_to_iconify,completion_sound,retro_metadata;
+static int theme_index=BS_THEME_DEFAULT,visible,receiving,auto_accept,ask_location,start_iconified,close_to_iconify,completion_sound,retro_metadata,aminotis_notifications;
 static unsigned long send_limit,receive_limit;
 static const char *testpath;
 static int installed_paths;
@@ -36,6 +36,8 @@ static FILE *test_open(const char *path,const char *mode) {return fopen(installe
 #define fopen test_open
 '''+parser+reader+r'''
 int read_installed(const char *archive,const char *live,const char *legacy) {int result;testpath=legacy;installed_paths=1;copy(archive_prefs,archive,sizeof archive_prefs);copy(live_prefs,live,sizeof live_prefs);theme_index=BS_THEME_DEFAULT;load_prefs();result=theme_index;installed_paths=0;copy(archive_prefs,"ENVARC:BitSkim.prefs",sizeof archive_prefs);copy(live_prefs,"ENV:BitSkim.prefs",sizeof live_prefs);return result;}
+int roundtrip_notifications(const char *path,int value) {testpath=path;aminotis_notifications=value;if(!write_prefs(path))return -1;aminotis_notifications=!value;load_prefs();return aminotis_notifications;}
+int read_notifications(const char *path) {testpath=path;aminotis_notifications=0;load_prefs();return aminotis_notifications;}
 int read_theme(const char *path) {testpath=path;theme_index=BS_THEME_DEFAULT;load_prefs();return theme_index;}
 int roundtrip_close(const char *path,int value) {testpath=path;close_to_iconify=value;if(!write_prefs(path))return -1;close_to_iconify=0;load_prefs();return close_to_iconify;}
 int read_close(const char *path) {testpath=path;close_to_iconify=0;load_prefs();return close_to_iconify;}
@@ -85,6 +87,13 @@ int reload_iconify(const char *path) {testpath=path;start_iconified=close_to_ico
             path.write_text(content)
             self.assertEqual(self.lib.reload_iconify(str(path).encode()),expected)
         self.assertEqual(self.lib.reload_iconify(b'/no-such-bitskim-settings'),0)
+    def test_notifications_default_on_and_roundtrip(self):
+        path=Path(self.temp.name)/"notice-prefs"
+        self.lib.read_notifications.argtypes=[ctypes.c_char_p]
+        self.lib.roundtrip_notifications.argtypes=[ctypes.c_char_p,ctypes.c_int]
+        for text,value in [("",1),("aminotis_notifications=0\n",0),("aminotis_notifications=1\n",1)]:
+            path.write_text(text);self.assertEqual(self.lib.read_notifications(str(path).encode()),value)
+        for value in (0,1):self.assertEqual(self.lib.roundtrip_notifications(str(path).encode(),value),value)
     def test_missing_or_invalid_theme_uses_mocha(self):
         self.assertEqual(self.read('theme=missing\n'),3)
         self.assertEqual(self.lib.read_theme(b'/no-such-bitskim-prefs'),3)

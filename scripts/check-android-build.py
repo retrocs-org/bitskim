@@ -27,6 +27,6 @@ def main():
    if not alignments or min(alignments)<16384:raise SystemExit('Native library lacks 16 KiB page alignment')
   for name in ['assets/palettes.json','assets/OPENSSL-LICENSE.txt']:
    if name not in names or not archive.read(name):raise SystemExit('Missing package resource: '+name)
- print('PASS: Android 0.2 metadata, signature, local network permission, resources, ABIs and 16 KiB page alignment')
+ print('PASS: Android 0.3 metadata, signature, local network permission, resources, ABIs and 16 KiB page alignment')
  return 0
 if __name__=='__main__':raise SystemExit(main())

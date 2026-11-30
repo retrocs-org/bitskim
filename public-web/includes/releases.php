@@ -11,6 +11,7 @@ function bitskim_select_releases(array $releases): array {
         'linux-arm64' => 'Linux-arm64\.tar\.gz', 'linux-x86_64' => 'Linux-x86_64\.tar\.gz',
         'linux-cli-arm64' => 'Linux-CLI-arm64\.tar\.gz', 'linux-cli-x86_64' => 'Linux-CLI-x86_64\.tar\.gz',
         'mac-dmg' => 'macOS-arm64\.dmg', 'mac-zip' => 'macOS-arm64\.zip',
+        'windows16-setup' => 'Windows3x-Setup\.zip',
         'windows-setup' => 'Windows10-x64-Setup\.exe', 'windows-zip' => 'Windows10-x64\.zip',
         'amiga-zip' => 'AmigaOS\.zip', 'dos-zip' => 'DOS-mTCP\.zip',
         'riscos-arm2' => 'RISCOS3-ARM2\.zip', 'riscos-strongarm' => 'RISCOS3-StrongARM\.zip',
@@ -19,9 +20,10 @@ function bitskim_select_releases(array $releases): array {
     ];
     $releases = array_values(array_filter($releases, static fn($r) => is_array($r) && empty($r['draft']) && empty($r['prerelease']) && is_string($r['tag_name'] ?? null) && preg_match('/^[A-Za-z0-9][A-Za-z0-9._+\/-]{0,99}$/', $r['tag_name']) && is_string($r['published_at'] ?? null)));
     usort($releases, static fn($a, $b) => strcmp($b['published_at'], $a['published_at']));
-    $catalog = ['clients' => [], 'release_version' => null, 'source' => null, 'release_url' => 'https://github.com/retrocs-org/bitskim/releases'];
+    $catalog = ['clients' => [], 'release_version' => null, 'source' => null, 'release_url' => 'https://github.com/retrocs-org/bitskim/releases', 'history' => []];
     foreach ($releases as $release) {
         $tag = $release['tag_name'];
+        if (count($catalog['history']) < 6) $catalog['history'][] = ['version' => preg_replace('/^v(?=[0-9])/', '', $tag), 'published_at' => $release['published_at'], 'url' => 'https://github.com/retrocs-org/bitskim/releases/tag/' . rawurlencode($tag)];
         $releaseUrl = 'https://github.com/retrocs-org/bitskim/releases/tag/' . rawurlencode($tag);
         if ($catalog['source'] === null) {
             $catalog['source'] = 'https://github.com/retrocs-org/bitskim/archive/refs/tags/' . rawurlencode($tag) . '.zip';
@@ -72,27 +74,35 @@ function bitskim_fetch_release_data(): ?array {
     return is_array($data) && (empty($data) || isset($data[0])) ? $data : null;
 }
 
+function bitskim_cached_catalog(array $cached): array {
+    $catalog = bitskim_select_releases($cached['releases']);
+    $catalog['freshness'] = ['last_success' => array_key_exists('fetched', $cached) ? $cached['fetched'] : (empty($cached['failed']) ? ($cached['checked'] ?? null) : null), 'last_attempt' => $cached['checked'] ?? null, 'fetch_failed' => !empty($cached['failed'])];
+    return $catalog;
+}
+
 function bitskim_load_releases(?callable $fetcher = null, ?string $cachePath = null, ?int $now = null): array {
     if (getenv('BITSKIM_RELEASES_OFFLINE') === '1' && $fetcher === null) return bitskim_select_releases([]);
     $now = $now ?? time();
     $cachePath = $cachePath ?? sys_get_temp_dir() . '/bitskim-public-releases-' . substr(hash('sha256', __DIR__), 0, 16) . '.json';
     $cached = is_file($cachePath) ? json_decode((string)@file_get_contents($cachePath), true) : null;
     $valid = is_array($cached) && is_array($cached['releases'] ?? null) && is_int($cached['checked'] ?? null);
-    if ($valid && $now - $cached['checked'] < 900) return bitskim_select_releases($cached['releases']);
+    if ($valid && $now - $cached['checked'] < 900) return bitskim_cached_catalog($cached);
     $lock = @fopen($cachePath . '.lock', 'c');
     if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
         if (is_resource($lock)) fclose($lock);
-        return bitskim_select_releases($valid ? $cached['releases'] : []);
+        return $valid ? bitskim_cached_catalog($cached) : bitskim_select_releases([]);
     }
     try {
         $data = ($fetcher ?? 'bitskim_fetch_release_data')();
-        if (!is_array($data)) $data = $valid ? $cached['releases'] : [];
-        $result = ['checked' => $now, 'releases' => $data];
+        $failed = !is_array($data);
+        $lastSuccess = $failed ? ($valid ? ($cached['fetched'] ?? (empty($cached['failed']) ? $cached['checked'] : null)) : null) : $now;
+        if ($failed) $data = $valid ? $cached['releases'] : [];
+        $result = ['checked' => $now, 'fetched' => $lastSuccess, 'failed' => $failed, 'releases' => $data];
         $temporary = $cachePath . '.' . getmypid() . '.tmp';
         if (@file_put_contents($temporary, json_encode($result)) !== false) {
             @chmod($temporary, 0600); @rename($temporary, $cachePath);
         }
-        return bitskim_select_releases($data);
+        return bitskim_cached_catalog($result);
     } finally {
         flock($lock, LOCK_UN); fclose($lock);
     }
@@ -100,12 +110,12 @@ function bitskim_load_releases(?callable $fetcher = null, ?string $cachePath = n
 
 function bitskim_client_download(string $id, string $fallback): array {
     global $releaseCatalog;
-    return $releaseCatalog['clients'][$id] ?? ['url' => 'https://github.com/retrocs-org/bitskim/releases/download/0.1/' . rawurlencode(basename($fallback)), 'version' => '0.1', 'checksum' => null, 'release_url' => 'release-notes.php', 'bundled' => true];
+    return $releaseCatalog['clients'][$id] ?? ['url' => 'https://github.com/retrocs-org/bitskim/releases/download/0.2/' . rawurlencode(basename($fallback)), 'version' => '0.2', 'checksum' => null, 'release_url' => 'release-notes.php', 'bundled' => true];
 }
 
 function bitskim_source_url(): string {
     global $releaseCatalog;
-    return $releaseCatalog['source'] ?? 'https://github.com/retrocs-org/bitskim/archive/refs/tags/0.1.zip';
+    return $releaseCatalog['source'] ?? 'https://github.com/retrocs-org/bitskim/archive/refs/tags/0.2.zip';
 }
 
 function bitskim_client_card(string $name, string $status, string $description, array $links): void {

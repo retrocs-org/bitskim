@@ -9,7 +9,7 @@ android {
         applicationId 'org.bitskim.android'
         minSdk 26
         targetSdk 37
-        versionCode 2
+        versionCode 3
         versionName new File(root, 'VERSION').text.trim()
         buildConfigField 'boolean', 'DISCOVERY', providers.gradleProperty('bitskimDiscovery').getOrElse('true')
     }

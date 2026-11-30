@@ -53,7 +53,7 @@ python3 scripts/bootstrap-android.py --install-sdk
 ./scripts/build-android.sh
 ```
 
-Output: `build/android/BitSkim-0.2-Android-debug.apk`, development-signed with an external debug key. `--discovery off` builds manual connections only. For local testing, install the runtime with `python3 scripts/bootstrap-android.py --runtime`, then use `./scripts/build-android.sh --run --avd BitSkim_API_37`. Use `--list-devices` and `--run --device SERIAL` for a connected device. See [ANDROID.md](ANDROID.md) for limits, permissions and the standalone run command.
+Output: `build/android/BitSkim-0.3-Android-debug.apk`, development-signed with an external debug key. `--discovery off` builds manual connections only. For local testing, install the runtime with `python3 scripts/bootstrap-android.py --runtime`, then use `./scripts/build-android.sh --run --avd BitSkim_API_37`. Use `--list-devices` and `--run --device SERIAL` for a connected device. See [ANDROID.md](ANDROID.md) for limits, permissions and the standalone run command.
 
 ## iPhone / iPad — experimental
 
@@ -175,7 +175,7 @@ NSISDIR=/path/to/nsis/share/nsis \
 ./scripts/build-windows-installer.sh
 ```
 
-Output: `outputs/BitSkim-0.2-Windows10-x64-Setup.exe`. The optional classic installer uses the same NSIS settings with `./scripts/build-windows-legacy-installer.sh`; see its platform guide for ANSI-output requirements. A bare compiler binary without its Stubs/Include/Plugins data is insufficient.
+Output: `outputs/BitSkim-0.3-Windows10-x64-Setup.exe`. The optional classic installer uses the same NSIS settings with `./scripts/build-windows-legacy-installer.sh`; see its platform guide for ANSI-output requirements. A bare compiler binary without its Stubs/Include/Plugins data is insufficient.
 
 ### Mac disk image
 
@@ -185,7 +185,7 @@ The disk image builder needs Python's `ds-store` package. Use a Python environme
 python3 scripts/build-macos-dmg.py
 ```
 
-Output: `outputs/BitSkim-0.2-macOS-arm64.dmg`. See [MACOS.md](MACOS.md) for signing/notarization prerequisites; building a DMG does not publish it.
+Output: `outputs/BitSkim-0.3-macOS-arm64.dmg`. See [MACOS.md](MACOS.md) for signing/notarization prerequisites; building a DMG does not publish it.
 
 ### Combined client, source and website archives
 
@@ -223,6 +223,6 @@ Builds are mirrored by `python3 scripts/sync-builds.py` to `~/Development/builds
 
 ## Additional classic targets under development
 
-`python3 scripts/build-windows16.py` builds a native Windows 3.1/3.11 Win16 executable with shared Open Watcom. See [Windows 3.x](WINDOWS16.md) for the installed Winsock requirement, ASCII/8.3 limits and pending native acceptance. It is not part of the normal public release inventory yet.
+`python3 scripts/build-windows16.py` builds a native Windows 3.1/3.11 Win16 executable with shared Open Watcom. See [Windows 3.x](WINDOWS16.md) for the installed Winsock requirement, ASCII/8.3 limits and pending native acceptance. Build its native installer and current client together with `python3 scripts/build-windows16-installer.py`. This creates `outputs/BitSkim-0.3-Windows3x-Setup.zip`, its SHA256 file and an unpacked installer under `~/Development/builds/BitSkim/Windows3x/`. Test it with `python3 scripts/run-windows16.py --installer --build`. It is not part of the normal public release inventory yet.
 
-[Classic Mac OS 8/9](MAC-CLASSIC.md) currently has a pinned shared Retro68 bootstrap and an SDK preflight, not a usable transfer application. The separately supplied Open Transport SDK and safe HFS/network adapters are prerequisites.
+[Classic PowerPC Mac OS 8/9](MAC-CLASSIC.md) has a source-only, single-file MacTCP prototype. Run `python3 scripts/bootstrap-classic-mac.py`, `python3 scripts/check-classic-mac.py` and `python3 scripts/build-classic-mac.py`. It uses generated open-source interfaces and does not require a proprietary SDK. The prototype package is separate from released clients; native TCP, driver and HFS acceptance remains pending.

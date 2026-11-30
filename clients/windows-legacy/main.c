@@ -72,7 +72,7 @@ static void batch_offer(void) {
     if(!GetSaveFileNameA(&ofn)){bs_decline(client);return;}
     if(serial!=bs_transfer_serial(client) || !bs_status(client)->awaiting_decision)return;
     slash=strrchr(path,'\\');if(!slash){bs_decline(client);return;}slash[1]=0;
-    if(!from_ansi(path,folder,sizeof folder) || !bs_tools_space(window,client,folder,1,!automatic) || !bs_accept_batch(client,folder)){error();bs_decline(client);}
+    if(!from_ansi(path,folder,sizeof folder) || !bs_tools_space(window,client,folder,1,!automatic) || (!automatic && !collection_preview(window,client,folder,0)) || !bs_accept_batch(client,folder)){error();bs_decline(client);}
 }
 static void offer(void) {
     const BSStatus *s=bs_status(client); char text[600],filename[256],sender[128],path[MAX_PATH]="",utf8[BS_PATH_MAX+1]; OPENFILENAMEA ofn;
@@ -243,13 +243,13 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE old,LPSTR cmd,int show) {
     memset(&config,0,sizeof config); strcpy(config.name,name); strcpy(config.id,identity); strcpy(config.platform,"Windows Classic"); config.port=config.discovery_port=BS_PORT; config.visible=visible; config.receiving=receiving;
     client=bs_create(&config,changed,NULL); if(!client) { MessageBoxA(NULL,"Cannot listen on port 46440. Close any other BitSkim instance.","BitSkim",MB_OK); bs_platform_cleanup(); return 1; }
     {char store[BS_PATH_MAX+1],*slash;
-        if(from_ansi(ini,store,sizeof store)) {slash=strrchr(store,92);if(slash)strcpy(slash+1,"BSFOLD.DAT");bs_folders_configure(client,store);if(slash)strcpy(slash+1,"BSTRANS.DAT");bs_state_configure(client,store);}
+        if(from_ansi(ini,store,sizeof store)) {slash=strrchr(store,92);if(slash)strcpy(slash+1,"BSFOLD.DAT");bs_folders_configure(client,store);if(slash){strcpy(slash+1,"BSFAV.DAT");bs_favorites_configure(client,store);}if(slash)strcpy(slash+1,"BSTRANS.DAT");bs_state_configure(client,store);}
     }
     preserve_dates=GetPrivateProfileIntA("BitSkim","Metadata",0,ini);bs_metadata_enable(client,preserve_dates);
     bs_limits_configure(client,send_limit,receive_limit);bs_batch_enable(client,1);
     memset(&wc,0,sizeof wc); wc.hInstance=h; wc.hCursor=LoadCursor(NULL,IDC_ARROW); wc.hIcon=LoadIconA(h,MAKEINTRESOURCEA(1)); wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1); wc.lpfnWndProc=procedure; wc.lpszClassName="BitSkimLegacy"; RegisterClassA(&wc); wc.lpfnWndProc=prefproc; wc.lpszClassName="BitSkimLegacyPrefs"; RegisterClassA(&wc);wc.lpfnWndProc=network_proc;wc.lpszClassName="BitSkimLegacyNetwork";RegisterClassA(&wc);
-    window=CreateWindowA("BitSkimLegacy","BitSkim 0.2 - Windows Classic",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,600,500,NULL,NULL,h,NULL); if(!window) { bs_destroy(client); bs_platform_cleanup(); return 1; }
+    window=CreateWindowA("BitSkimLegacy","BitSkim 0.3 - Windows Classic",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,600,500,NULL,NULL,h,NULL); if(!window) { bs_destroy(client); bs_platform_cleanup(); return 1; }
     add_tray(); if(start_tray && tray_present) ShowWindow(window,SW_HIDE); else ShowWindow(window,show);
-    while(GetMessageA(&msg,NULL,0,0)>0) { if(bs_tools_window && IsDialogMessageA(bs_tools_window,&msg))continue; if(!IsDialogMessageA(network_window?network_window:prefs?prefs:window,&msg)) { TranslateMessage(&msg); DispatchMessageA(&msg); } }
+    while(GetMessageA(&msg,NULL,0,0)>0) { if(bs_favorite_window && IsDialogMessage(bs_favorite_window,&msg))continue; if(bs_support_window && IsDialogMessage(bs_support_window,&msg))continue; if(bs_tools_window && IsDialogMessageA(bs_tools_window,&msg))continue; if(!IsDialogMessageA(network_window?network_window:prefs?prefs:window,&msg)) { TranslateMessage(&msg); DispatchMessageA(&msg); } }
     bs_destroy(client); bs_platform_cleanup(); DeleteObject(base_brush); DeleteObject(surface_brush); return 0;
 }

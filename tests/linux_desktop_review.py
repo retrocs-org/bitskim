@@ -129,7 +129,7 @@ def review(directory, screenshot=None):
             desktop = subprocess.Popen(command('bitskim', 'desktop', port, '--directory', str(received)),
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment)
             processes.append(desktop)
-            main = wait_window('^BitSkim 0.2$')
+            main = wait_window('^BitSkim 0.3$')
             for index, kind in enumerate(('file', 'folder', 'decline')):
                 source = root / ('Möte.txt' if kind == 'file' else 'Tree' if kind == 'folder' else 'Declined.txt')
                 if kind == 'folder':
@@ -186,7 +186,7 @@ def review(directory, screenshot=None):
                 if select.select([receiver.stderr], [], [], .2)[0]:
                     ready += os.read(receiver.stderr.fileno(), 4096).decode()
             assert 'Listening on TCP' in ready, ready
-            main_accessible = named('BitSkim 0.2')
+            main_accessible = named('BitSkim 0.3')
             address = editable(main_accessible)
             assert address.set_text_contents('127.0.0.1:' + str(cli_port))
             choose_outgoing(outgoing)
@@ -214,7 +214,7 @@ def review(directory, screenshot=None):
             saved=root/'desktop/config/settings.ini'
             saved.write_text(saved.read_text().replace('Notifications=1','Notifications=0'))
             desktop=subprocess.Popen(command('bitskim','desktop',port,'--directory',str(received)),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,env=environment)
-            processes.append(desktop); main=wait_window('^BitSkim 0.2$')
+            processes.append(desktop); main=wait_window('^BitSkim 0.3$')
             muted=root/'Muted.txt';muted.write_bytes(b'saved opt-out')
             sender=subprocess.Popen(command('bitskim-cli','muted',free_port(),'send','127.0.0.1:'+str(port),str(muted),'--security','require','--timeout','15'),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,env=environment)
             processes.append(sender);wait_window('Incoming transfer')

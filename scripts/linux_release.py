@@ -35,7 +35,7 @@ def targets(arch, cli_only=False):
 
 def stem(arch, cli_only=False):
     targets(arch, cli_only)
-    return 'BitSkim-0.2-Linux-' + ('CLI-' if cli_only else '') + arch
+    return 'BitSkim-0.3-Linux-' + ('CLI-' if cli_only else '') + arch
 
 
 def payload(arch, cli_only=False, root=ROOT):

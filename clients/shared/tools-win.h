@@ -83,7 +83,7 @@ static LRESULT bs_tools_paint(HWND w,UINT msg,WPARAM wp,LPARAM lp,int *handled){
     *handled=0;return 0;
 }
 static void bs_tools_refresh(void){char report[4096],history[2048],code[20],normalized[4096];TCHAR native[4096];size_t used,i,j=0;int peer_index;char compatibility[512];const BSPeer *peer;
-    bs_tools_apply_theme();bs_diagnostics(bs_tools_client,report,sizeof report);used=strlen(report);bs_tools_index=bs_tools_find();
+    bs_tools_apply_theme();bs_transfer_center(bs_tools_client,report,sizeof report);used=strlen(report);bs_diagnostics(bs_tools_client,history,sizeof history);strncat(report,"\n",sizeof report-strlen(report)-1);strncat(report,history,sizeof report-strlen(report)-1);used=strlen(report);bs_tools_index=bs_tools_find();
     {BSHistoryItem item;int idle=!bs_status(bs_tools_client)->active,has=bs_tools_index>=0 && bs_history_item(bs_tools_client,bs_tools_index,&item);
      EnableWindow(GetDlgItem(bs_tools_window,8),idle && has && !item.incoming && item.path[0]);
      EnableWindow(GetDlgItem(bs_tools_window,9),has && item.path[0]);
@@ -107,6 +107,8 @@ static void bs_tools_refresh(void){char report[4096],history[2048],code[20],norm
 
 }
 static HWND bs_tools_control(HWND parent,LPCTSTR kind,LPCTSTR text,DWORD style,int x,int y,int width,int height,int id){HWND h;if(!lstrcmpi(kind,TEXT("BUTTON")))style=(style&~15UL)|BS_OWNERDRAW;h=CreateWindow(kind,text,WS_CHILD|WS_VISIBLE|style,bs_tools_scale(x),bs_tools_scale(y),bs_tools_scale(width),bs_tools_scale(height),parent,(HMENU)(INT_PTR)id,(HINSTANCE)GetWindowLongPtr(parent,GWLP_HINSTANCE),NULL);SendMessage(h,WM_SETFONT,(WPARAM)GetStockObject(DEFAULT_GUI_FONT),TRUE);return h;}
+#include "support-win.h"
+#include "favorites-win.h"
 static void bs_tools_layout(HWND w){
     RECT rect;int width,height,report_height,row;GetClientRect(w,&rect);
     width=MulDiv(rect.right,96,bs_tools_dpi);height=MulDiv(rect.bottom,96,bs_tools_dpi);
@@ -119,7 +121,9 @@ static void bs_tools_layout(HWND w){
     MoveWindow(GetDlgItem(w,9),bs_tools_scale(310),bs_tools_scale(row),bs_tools_scale(100),bs_tools_scale(28),TRUE);
     MoveWindow(GetDlgItem(w,10),bs_tools_scale(width-116),bs_tools_scale(row),bs_tools_scale(100),bs_tools_scale(28),TRUE);
     MoveWindow(GetDlgItem(w,11),bs_tools_scale(16),bs_tools_scale(height-42),bs_tools_scale(150),bs_tools_scale(26),TRUE);
-    MoveWindow(bs_tools_address,bs_tools_scale(176),bs_tools_scale(height-42),bs_tools_scale(width-192),bs_tools_scale(26),TRUE);
+    MoveWindow(bs_tools_address,bs_tools_scale(176),bs_tools_scale(height-42),bs_tools_scale(width-416),bs_tools_scale(26),TRUE);
+    MoveWindow(GetDlgItem(w,14),bs_tools_scale(width-224),bs_tools_scale(height-42),bs_tools_scale(100),bs_tools_scale(26),TRUE);
+    MoveWindow(GetDlgItem(w,13),bs_tools_scale(width-116),bs_tools_scale(height-42),bs_tools_scale(100),bs_tools_scale(26),TRUE);
 }
 static LRESULT CALLBACK bs_tools_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     int handled;LRESULT painted=bs_tools_paint(w,msg,wp,lp,&handled);if(handled)return painted;
@@ -136,6 +140,8 @@ static LRESULT CALLBACK bs_tools_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         bs_tools_control(w,TEXT("BUTTON"),TEXT("Retry outgoing"),WS_TABSTOP,182,556,120,28,8);bs_tools_control(w,TEXT("BUTTON"),TEXT("Open folder"),WS_TABSTOP,310,556,100,28,9);bs_tools_control(w,TEXT("BUTTON"),TEXT("Close"),WS_TABSTOP,476,556,100,28,10);
         bs_tools_control(w,TEXT("BUTTON"),TEXT("Test connection"),WS_TABSTOP,16,590,150,26,11);
         bs_tools_address=bs_tools_control(w,TEXT("EDIT"),TEXT(""),WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,176,590,400,26,12);
+        bs_tools_control(w,TEXT("BUTTON"),TEXT("Support report"),WS_TABSTOP,476,590,100,26,13);
+        bs_tools_control(w,TEXT("BUTTON"),TEXT("Favorites"),WS_TABSTOP,368,590,100,26,14);
         bs_tools_layout(w);bs_tools_pick(0);SetTimer(w,1,500,NULL);bs_tools_refresh();return 0;
     }
     if(msg==WM_SIZE){if(bs_tools_report)bs_tools_layout(w);return 0;}
@@ -148,6 +154,8 @@ static LRESULT CALLBACK bs_tools_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         else if(id==8){int index=bs_tools_find();if(index>=0 && !bs_retry_history(bs_tools_client,index)){strncpy(error,bs_user_error(bs_tools_client),255);error[255]=0;bs_tools_convert(error,native,512);MessageBox(w,native,TEXT("Retry"),MB_OK);}}
         else if(id==9){BSHistoryItem h;int index=bs_tools_find();if(index>=0 && bs_history_item(bs_tools_client,index,&h)){TCHAR path[BS_PATH_MAX+1],*slash,*other;bs_tools_convert(h.path,path,BS_PATH_MAX+1);slash=_tcsrchr(path,TEXT('/'));other=_tcsrchr(path,TEXT('\\'));if(other && (!slash || other>slash))slash=other;if(slash){slash[1]=0;ShellExecute(w,TEXT("explore"),path,NULL,NULL,SW_SHOWNORMAL);}}}
         else if(id==11){TCHAR entered[64];char address[64];int i;GetWindowText(bs_tools_address,entered,64);for(i=0;i<63 && entered[i];i++)address[i]=(char)entered[i];address[i]=0;if(!bs_network_test(bs_tools_client,address,0)){bs_tools_convert(bs_user_error(bs_tools_client),native,512);MessageBox(w,native,TEXT("Connection check"),MB_OK);}bs_tools_serial=0;}
+        else if(id==14){bs_favorite_open(w);return 0;}
+        else if(id==13)bs_support_open(w);
         else if(id==10)DestroyWindow(w);
         if(bs_tools_window)bs_tools_refresh();
         return 0;

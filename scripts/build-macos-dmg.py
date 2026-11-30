@@ -7,7 +7,7 @@ import importlib.util,os,shutil,subprocess
 from ds_store import DSStore
 from build_provenance import begin,finish
 ROOT=Path(__file__).resolve().parents[1]
-assert (ROOT/'VERSION').read_text().strip()=='0.2'
+assert (ROOT/'VERSION').read_text().strip()=='0.3'
 begin('dmg',ROOT)
 app=ROOT/'build/macos/BitSkim.app'
 subprocess.run(['codesign','--verify','--deep','--strict',str(app)],check=True)
@@ -32,7 +32,7 @@ with DSStore.open(str(stage/'.DS_Store'),'w+') as d:
 # Apply current package dates only to the disposable staged copy.
 stamp_tree(stage)
 # Native APFS creation preserves the signed bundle without HFS catalog FinderInfo.
-out=output_dir(ROOT) / 'BitSkim-0.2-macOS-arm64.dmg';out.parent.mkdir(parents=True,exist_ok=True)
+out=output_dir(ROOT) / 'BitSkim-0.3-macOS-arm64.dmg';out.parent.mkdir(parents=True,exist_ok=True)
 subprocess.run(['hdiutil','create','-fs','APFS','-srcfolder',str(stage),'-volname',layout.VOLUME,'-format','UDZO','-ov',str(out)],check=True)
 subprocess.run(['hdiutil','verify',str(out)],check=True)
 identity=os.environ.get('BITSKIM_SIGN_IDENTITY')

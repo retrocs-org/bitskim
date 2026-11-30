@@ -57,13 +57,16 @@ function LiveSettings {
 try {
  Set-Content -LiteralPath $Report -Value 'BitSkim isolated all-users installer lifecycle' -Encoding UTF8
  foreach ($file in @($OldSetup,$Setup)) { Check ((Get-Item -LiteralPath $file).VersionInfo.ProductName -eq $product) 'installer belongs to isolated test product' }
+ $oldVersion = (Get-Item -LiteralPath $OldSetup).VersionInfo.ProductVersion
+ $newVersion = (Get-Item -LiteralPath $Setup).VersionInfo.ProductVersion
+ Check ($oldVersion -in @('0.1','0.2') -and $newVersion -eq '0.3') 'supported published baseline and development target versions'
  $before = LiveSettings
  if ($Interactive -and (Registration)) {
   $previous=Registration;$location=[IO.Path]::GetFullPath([string]$previous.Location)
   $temporary=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')+'\'
   if (!$location.StartsWith($temporary,[StringComparison]::OrdinalIgnoreCase)) {throw 'Interrupted test installation is outside the private test root; left untouched'}
   $relative=$location.Substring($temporary.Length)
-  if ($relative -notmatch '^BitSkimInstaller-[0-9a-fA-F]{32}\\(?:Install|Fresh02)$' -or $previous.Version -notin @('0.1','0.2')) {throw 'Existing test registration does not match this runner; left untouched'}
+  if ($relative -notmatch '^BitSkimInstaller-[0-9a-fA-F]{32}\\(?:Install|Fresh02)$' -or $previous.Version -notin @('0.1','0.2','0.3')) {throw 'Existing test registration does not match this runner; left untouched'}
   $inspect=Get-Item -LiteralPath $location
   while ($inspect) {if (($inspect.Attributes -band [IO.FileAttributes]::ReparsePoint)-ne 0) {throw 'Test path traverses a link; left untouched'};$inspect=$inspect.Parent}
   if ((Get-Item -LiteralPath (Join-Path $location 'BitSkim.exe')).VersionInfo.FileVersion -ne $previous.Version) {throw 'Interrupted test payload differs; left untouched'}
@@ -86,43 +89,41 @@ try {
  Set-Content -LiteralPath $settings -Value 'Preserve test preferences'; Set-Content -LiteralPath $received -Value 'Preserve received data'
  $settingsHash = (Get-FileHash $settings).Hash; $receivedHash = (Get-FileHash $received).Hash
  if ($Interactive) {[void](RunWizard $Setup ('/D='+$dir) $true);Check (!(Registration) -and !(Test-Path $dir)) 'cancelled wizard leaves no program or registration'}
- Check ((Run $OldSetup ('/S /D=' + $dir)) -eq 0) 'fresh 0.1 installation'
- $state = Registration; Check ($state -and $state.Version -eq '0.1' -and $state.Location -eq $dir) '0.1 all-users 64-bit registration'
- Check ((Get-Item "$dir\BitSkim.exe").VersionInfo.FileVersion -eq '0.1') 'actual 0.1 application payload'
+ Check ((Run $OldSetup ('/S /D=' + $dir)) -eq 0) ('fresh '+$oldVersion+' installation')
+ $state = Registration; Check ($state -and $state.Version -eq $oldVersion -and $state.Location -eq $dir) ($oldVersion+' all-users 64-bit registration')
+ Check ((Get-Item "$dir\BitSkim.exe").VersionInfo.FileVersion -eq $oldVersion) ('actual '+$oldVersion+' application payload')
  $sentinel = Join-Path $dir 'Keep-me.txt'; Set-Content -LiteralPath $sentinel -Value 'Preserve unknown file'
- foreach ($name in @('Local\BitSkimInstallerTest-0.1','Local\BitSkimInstallerTest-0.2')) {
+ foreach ($name in @('Local\BitSkimInstallerTest-0.1','Local\BitSkimInstallerTest-0.2','Local\BitSkimInstallerTest-0.3')) {
   $mutex = New-Object Threading.Mutex($false,$name)
   $script:expectBlocked=$true
   try { Check ((Run $Setup ('/S /D=' + $dir)) -ne 0) 'upgrade refuses a running old or current client' } finally { $mutex.Dispose();$script:expectBlocked=$false }
-  Check ((Registration).Version -eq '0.1') 'blocked upgrade leaves registration unchanged'
+  Check ((Registration).Version -eq $oldVersion) 'blocked upgrade leaves registration unchanged'
  }
- Check ((Run $Setup ('/S /D=' + $dir)) -eq 0) 'upgrade from 0.1 to 0.2'
- Check ((Registration).Version -eq '0.2') '0.2 all-users registration'
- Check ((Get-Item "$dir\BitSkim.exe").VersionInfo.FileVersion -eq '0.2') 'actual 0.2 application payload'
+ Check ((Run $Setup ('/S /D=' + $dir)) -eq 0) ('upgrade from '+$oldVersion+' to '+$newVersion)
+ Check ((Registration).Version -eq '0.3') '0.3 all-users registration'
+ Check ((Get-Item "$dir\BitSkim.exe").VersionInfo.FileVersion -eq '0.3') 'actual 0.3 application payload'
  Check ((Test-Path $sentinel) -and (Get-FileHash $settings).Hash -eq $settingsHash -and (Get-FileHash $received).Hash -eq $receivedHash) 'upgrade preserves unknown files, settings and received data'
  $menu = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) $product
  $desktop = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) ($product + '.lnk')
  Check ((Test-Path "$menu\$product.lnk") -and (Test-Path $desktop)) 'all-users Start Menu and selected desktop shortcuts'
- Check ((Run $Setup ('/S /D=' + $dir)) -eq 0) 'repeat 0.2 installation'
- if ($Interactive) {
-  $native=& "$dir\Tools\BitSkim-CoreCheck.exe" 2>&1; $native | ForEach-Object {Log ([string]$_)}
-  Check ($LASTEXITCODE -eq 0) 'installed 0.2 native runtime checks'
- }
+ Check ((Run $Setup ('/S /D=' + $dir)) -eq 0) 'repeat 0.3 installation'
+ $native=& "$dir\Tools\BitSkim-CoreCheck.exe" 2>&1; $native | ForEach-Object {Log ([string]$_)}
+ Check ($LASTEXITCODE -eq 0) 'installed 0.3 native runtime checks'
  Check ((Run "$dir\Uninstall.exe" '/S') -eq 0) 'uninstall completes'
  for ($i=0; $i -lt 150 -and ((Registration) -or (Test-Path "$dir\BitSkim.exe")); $i++) { Start-Sleep -Milliseconds 100 }
  Check (!(Registration) -and !(Test-Path "$dir\BitSkim.exe")) 'uninstall removes program and registration'
  Check (!(Test-Path $menu) -and !(Test-Path $desktop)) 'uninstall removes only test shortcuts'
  Check ((Test-Path $sentinel) -and (Get-FileHash $settings).Hash -eq $settingsHash -and (Get-FileHash $received).Hash -eq $receivedHash) 'uninstall preserves unknown files, settings and received data'
  $fresh = Join-Path $work 'Fresh02'
- Check ((Run $Setup ('/S /D=' + $fresh)) -eq 0) 'fresh 0.2 installation after uninstall'
- Check ((Registration).Version -eq '0.2' -and (Get-Item "$fresh\BitSkim.exe").VersionInfo.FileVersion -eq '0.2') 'fresh 0.2 payload and registration'
- Check ((Run "$fresh\Uninstall.exe" '/S') -eq 0) 'fresh 0.2 uninstall'
+ Check ((Run $Setup ('/S /D=' + $fresh)) -eq 0) 'fresh 0.3 installation after uninstall'
+ Check ((Registration).Version -eq '0.3' -and (Get-Item "$fresh\BitSkim.exe").VersionInfo.FileVersion -eq '0.3') 'fresh 0.3 payload and registration'
+ Check ((Run "$fresh\Uninstall.exe" '/S') -eq 0) 'fresh 0.3 uninstall'
  for ($i=0; $i -lt 150 -and (Registration); $i++) { Start-Sleep -Milliseconds 100 }
- Check (!(Registration) -and !(Test-Path "$fresh\BitSkim.exe")) 'fresh 0.2 uninstall removes registration and executable'
+ Check (!(Registration) -and !(Test-Path "$fresh\BitSkim.exe")) 'fresh 0.3 uninstall removes registration and executable'
  $after = LiveSettings
  Check ($before.Count -eq $after.Count) 'live BitSkim settings file count unchanged'
  foreach ($name in $before.Keys) { Check ($after.ContainsKey($name) -and $before[$name] -eq $after[$name]) 'live BitSkim settings unchanged' }
  Remove-Item -LiteralPath $work -Recurse -Force
- Log 'PASSED: isolated 0.1 install, 0.2 upgrade, running-client refusal, uninstall and preserved user data.'
+ Log ('PASSED: isolated '+$oldVersion+' install, '+$newVersion+' upgrade, running-client refusal, uninstall and preserved user data.')
  exit 0
 } catch { Log ('FAIL ' + $_.Exception.Message); exit 1 }

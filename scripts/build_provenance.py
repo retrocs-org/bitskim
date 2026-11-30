@@ -7,13 +7,15 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE_ROOTS=('VERSION','CONTRIBUTING.md','.gitignore','Makefile','README.MD','CHANGELOG.MD','LICENSE','LICENSE.md','THIRD-PARTY-NOTICES.MD','core','clients','assets','scripts','tests','docs','examples','installers','public-web','third_party')
 ARTIFACTS={
  'dos':['build/dos/BITSKIM.EXE'],
+ 'windows16':['build/windows16/BITSKIM.EXE'],
+ 'setup-win16':['build/windows16-installer/INSTALL.EXE','build/windows16-installer/FILES','outputs/BitSkim-0.3-Windows3x-Setup.zip'],
  'macos':['build/macos/BitSkim.app'],
  'amiga':['build/amiga/'+x for x in ('BitSkim','BitSkimPrefs','BitSkim.info','BitSkimPrefs.info','BitSkimDrawer.info','StartInstaller','StartBitSkim','StopBitSkim','BitSkim.guide','BitSkim.guide.info','Install','Install.info','InstallAssets/SettingsDrawer.info','InstallAssets/BitSkim.prefs.info','InstallAssets/Startup.info')],
  'windows-legacy':['build/windows-legacy/BitSkim.exe'],
  'windows':['build/windows/BitSkim.exe','build/windows/BitSkim-CoreCheck.exe'],
- 'dmg':['outputs/BitSkim-0.2-macOS-arm64.dmg'],
- 'setup-legacy':['outputs/BitSkim-0.2-Windows-Classic-x86-Setup.exe'],
- 'setup':['outputs/BitSkim-0.2-Windows10-x64-Setup.exe'],
+ 'dmg':['outputs/BitSkim-0.3-macOS-arm64.dmg'],
+ 'setup-legacy':['outputs/BitSkim-0.3-Windows-Classic-x86-Setup.exe'],
+ 'setup':['outputs/BitSkim-0.3-Windows10-x64-Setup.exe'],
 }
 for cpu in ('arm2','strongarm'):
  ARTIFACTS['riscos-'+cpu]=['build/riscos/'+cpu+'/'+p for p in ('!BitSkim','main.o','bitskim.o','platform.o','riscos-file.o')]
@@ -21,7 +23,7 @@ for variant in ('sting','mintnet','mintnet060'):
  ARTIFACTS['atari-'+variant]=['build/atari/'+variant+'/'+p for p in ('BITSKIM.PRG','bitskim.o','platform.o','main.o')+ (('sting.o',) if variant=='sting' else ())]
 for arch in ('arm64','x86_64'):
  for suffix,binary in (('', 'bitskim'),('-cli','bitskim-cli')):ARTIFACTS['linux-'+arch+suffix]=['build/linux/'+arch+'/'+binary,'build/linux/'+arch+'/DEPENDENCIES.json']
-DEPENDENCIES={'setup-legacy':['windows-legacy'],'dmg':['macos'],'setup':['windows']}
+DEPENDENCIES={'setup-win16':['windows16'],'setup-legacy':['windows-legacy'],'dmg':['macos'],'setup':['windows']}
 class StaleBuild(RuntimeError):pass
 
 def file_hash(path):
@@ -63,7 +65,7 @@ def verify(target,root=ROOT):
  path=record_path(root,target)
  if not path.is_file():raise StaleBuild(target+': no build fingerprint; rebuild this target')
  data=json.loads(path.read_text())
- if data.get('version')!='0.2' or data.get('target')!=target or data.get('source_sha256')!=source_hash(root):raise StaleBuild(target+': source changed since build; rebuild this target')
+ if data.get('version')!='0.3' or data.get('target')!=target or data.get('source_sha256')!=source_hash(root):raise StaleBuild(target+': source changed since build; rebuild this target')
  if set(data.get('artifacts',{}))!=set(artifact_paths(target,root)):raise StaleBuild(target+': incomplete artifact inventory; rebuild')
  for rel,digest in data['artifacts'].items():
   if tree_hash(root/rel)!=digest:raise StaleBuild(target+': artifact changed: '+rel+'; rebuild')
@@ -73,13 +75,13 @@ def verify(target,root=ROOT):
  return data
 
 def begin(target,root=ROOT):
- if (root/'VERSION').read_text().strip()!='0.2':raise StaleBuild('Version must remain 0.2')
+ if (root/'VERSION').read_text().strip()!='0.3':raise StaleBuild('Version must remain 0.3')
  from build_identity import write_identity
  write_identity(root)
  dependencies={dep:verify(dep,root)['artifacts'] for dep in DEPENDENCIES.get(target,[])}
  path=record_path(root,target)
  if path.exists():path.unlink()
- write_json(record_path(root,target,True),dict(target=target,version='0.2',source_sha256=source_hash(root),dependencies=dependencies))
+ write_json(record_path(root,target,True),dict(target=target,version='0.3',source_sha256=source_hash(root),dependencies=dependencies))
 
 def finish(target,root=ROOT,tool=None,version_arg='--version'):
  path=record_path(root,target,True)

@@ -1,10 +1,12 @@
 # BitSkim
 
+BitSkim **0.3**. See the [release notes](docs/RELEASE-NOTES.md) for new features and the [validation record](docs/VALIDATION.md) for platform coverage.
+
 **Different generations. Same network.**
 
 Send files and folders directly between modern desktops and classic computers. BitSkim uses native interfaces, discovers nearby computers through local-network broadcasts, and needs no account or cloud service.
 
-[Website and downloads](https://bitskim.retrocs.org) · [Public repository](https://github.com/retrocs-org/bitskim) · [What's new in 0.2](CHANGELOG.MD)
+[Website and downloads](https://bitskim.retrocs.org) · [Public repository](https://github.com/retrocs-org/bitskim) · [What's new in 0.3](CHANGELOG.MD)
 
 ## Clients
 
@@ -24,6 +26,8 @@ Send files and folders directly between modern desktops and classic computers. B
 | [Windows 3.x](docs/WINDOWS16.md) | Development-only; Win16; installed Winsock 1.1 |
 | [Classic Mac OS 8/9](docs/MAC-CLASSIC.md) | Port preparation; PowerPC/Open Transport initially |
 <!-- compatibility:end -->
+
+The current 0.3 source also includes a compiled [classic PowerPC Mac prototype](docs/MAC-CLASSIC.md). Native validation remains pending; the table above retains the released 0.2 evidence.
 
 Compatibility summaries are generated from [one maintained record](docs/compatibility.json). See [validation coverage](docs/VALIDATION.md) for completed checks and remaining limits.
 

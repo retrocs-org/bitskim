@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(BitSkimClassic C CXX)
+add_application(BitSkimClassic main.c dialog.r CREATOR "BTSK")
+target_include_directories(BitSkimClassic PRIVATE "${BITSKIM_CLASSIC_INTERFACES}")
+target_compile_definitions(BitSkimClassic PRIVATE BS_CLASSIC_VERSION="${BITSKIM_VERSION}")
+target_compile_options(BitSkimClassic PRIVATE -Wall -Wextra)

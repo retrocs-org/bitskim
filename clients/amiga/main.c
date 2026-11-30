@@ -1,4 +1,4 @@
-/* BitSkim 0.2 - native Workbench client. Requires OS 3.x and bsdsocket.library v4. */
+/* BitSkim 0.3 - native Workbench client. Requires OS 3.x and bsdsocket.library v4. */
 #include "bitskim.h"
 #include "../shared/single-send.h"
 #include "themes.h"
@@ -29,9 +29,9 @@
    the icon's; libnix swaps to this size at startup when the current one is smaller. */
 long __stack=32768;
 #ifdef BITSKIM_PREFS
-const char bitskim_version_tag[] = "$VER: BitSkimPrefs 0.2 (01.11.2026)";
+const char bitskim_version_tag[] = "$VER: BitSkimPrefs 0.3 (29.11.2026)";
 #else
-const char bitskim_version_tag[] = "$VER: BitSkim 0.2 (01.11.2026)";
+const char bitskim_version_tag[] = "$VER: BitSkim 0.3 (29.11.2026)";
 #endif
 struct IntuitionBase *IntuitionBase;
 struct GfxBase *GfxBase;
@@ -64,6 +64,7 @@ static struct AppIcon *app_icon;
 static struct DiskObject *app_disk_object;
 static unsigned long send_limit=0,receive_limit=0;
 static int retro_metadata;
+static int aminotis_notifications=1;
 static int completion_sound;static unsigned long completion_serial;
 static int start_iconified=0, close_to_iconify=0, iconified=0, iconify_pending=0;
 static int restore_ui(void);
@@ -91,7 +92,7 @@ static void select_peer(int index) {
 }
 static void copy(char *d,const char *s,size_t n) { strncpy(d,s,n-1); d[n-1]=0; }
 static void alert(const char *s) {
-    struct EasyStruct e={sizeof(e),0,(STRPTR)"BitSkim 0.2",(STRPTR)"%s",(STRPTR)"OK"};
+    struct EasyStruct e={sizeof(e),0,(STRPTR)"BitSkim 0.3",(STRPTR)"%s",(STRPTR)"OK"};
     if(async_ready && client) { client_notice(s); return; }
     EasyRequest(window,&e,NULL,s);
 }
@@ -116,7 +117,7 @@ static void trim(char *s) { char *p=strchr(s,'\n'); if(p) *p=0; p=strchr(s,'\r')
 static void load_prefs(void) {
     FILE *f; char line[600],old_shared[1024],*v; int i,theme_defaults=0;
     /* Missing opt-in settings must not retain an earlier live reload's values. */
-    start_iconified=0; close_to_iconify=0;completion_sound=0;retro_metadata=0;send_limit=receive_limit=0;
+    start_iconified=0; close_to_iconify=0;completion_sound=0;aminotis_notifications=1;retro_metadata=0;send_limit=receive_limit=0;
     if(!client_name[0]) copy(client_name,"Amiga",sizeof(client_name));
     new_installation_id(installation);
     f=fopen(live_prefs,"r"); if(!f) f=fopen(archive_prefs,"r"); if(!f && amiga_install_path("shared.path",old_shared,sizeof old_shared) && AddPart(old_shared,"Config/BitSkim.prefs",sizeof old_shared)) f=fopen(old_shared,"r"); if(!f && strcmp(live_prefs,"ENV:BitSkim.prefs")) f=fopen("ENV:BitSkim.prefs","r"); if(!f && strcmp(archive_prefs,"ENVARC:BitSkim.prefs")) f=fopen("ENVARC:BitSkim.prefs","r"); if(!f) return;
@@ -130,6 +131,7 @@ static void load_prefs(void) {
         else if(!strcmp(line,"ask_location")) ask_location=atoi(v)!=0;
         else if(!strcmp(line,"retro_metadata"))retro_metadata=atoi(v)!=0;
         else if(!strcmp(line,"completion_sound"))completion_sound=atoi(v)!=0;
+        else if(!strcmp(line,"aminotis_notifications"))aminotis_notifications=atoi(v)!=0;
         else if(!strcmp(line,"start_iconified")) start_iconified=atoi(v)!=0;
         else if(!strcmp(line,"close_to_iconify")) close_to_iconify=atoi(v)!=0;
         else if(!strcmp(line,"send_limit_kib")) {if(!bs_limit_parse(v,&send_limit))send_limit=0;}
@@ -146,7 +148,7 @@ static void load_prefs(void) {
 static int write_prefs(const char *path) {
     FILE *f=fopen(path,"w"); int ok;
     if(!f) return 0;
-    ok=fprintf(f,"name=%s\nid=%s\nvisible=%ld\nreceiving=%ld\nauto_accept=%ld\nask_location=%ld\ndownload=%s\ntheme=%s\ntheme_defaults=1\nstart_iconified=%ld\nclose_to_iconify=%ld\ncompletion_sound=%ld\nsend_limit_kib=%lu\nreceive_limit_kib=%lu\nretro_metadata=%ld\n",client_name,installation,(long)visible,(long)receiving,(long)auto_accept,(long)ask_location,download,bs_themes[theme_index].id,(long)start_iconified,(long)close_to_iconify,(long)completion_sound,send_limit/1024UL,receive_limit/1024UL,(long)retro_metadata)>=0;
+    ok=fprintf(f,"name=%s\nid=%s\nvisible=%ld\nreceiving=%ld\nauto_accept=%ld\nask_location=%ld\ndownload=%s\ntheme=%s\ntheme_defaults=1\nstart_iconified=%ld\nclose_to_iconify=%ld\ncompletion_sound=%ld\naminotis_notifications=%ld\nsend_limit_kib=%lu\nreceive_limit_kib=%lu\nretro_metadata=%ld\n",client_name,installation,(long)visible,(long)receiving,(long)auto_accept,(long)ask_location,download,bs_themes[theme_index].id,(long)start_iconified,(long)close_to_iconify,(long)completion_sound,(long)aminotis_notifications,send_limit/1024UL,receive_limit/1024UL,(long)retro_metadata)>=0;
     if(fclose(f)) ok=0;
     return ok;
 }
@@ -165,11 +167,12 @@ static void send_file(const char *path) { begin_send_file(path); }
 static void close_ui(void);
 #include "arexx.h"
 #include "transfer_dialogs.h"
+#include "aminotis_client.h"
 static void callback(void *unused,BSEvent event) {
     (void)unused;
     if(event==BS_EVENT_PEERS) peer_dirty=1;
     record_event(event);
-    if(event==BS_EVENT_COMPLETE || event==BS_EVENT_ERROR)transfers_observe();
+    if(event==BS_EVENT_COMPLETE || event==BS_EVENT_ERROR){transfers_observe();aminotis_observe();}
 }
 /* Binary display units, using integer arithmetic on classic hardware. */
 static void transfer_size(unsigned long bytes,char *out) {
@@ -273,7 +276,7 @@ static int open_ui(void) {
     if(!g) return 0;
     g=add(g,BUTTON_KIND,12,502,163-main_shift,82,22,"Quit",TAG_IGNORE,0);
     if(!g) return 0;
-    window=OpenWindowTags(NULL,WA_PubScreen,screen,WA_Left,(screen->Width-600)/2,WA_Top,screen->BarHeight+1,WA_Title,"BitSkim 0.2 - local file sharing",WA_Width,600,WA_Height,260-main_shift,WA_DragBar,TRUE,WA_DepthGadget,TRUE,WA_CloseGadget,TRUE,
+    window=OpenWindowTags(NULL,WA_PubScreen,screen,WA_Left,(screen->Width-600)/2,WA_Top,screen->BarHeight+1,WA_Title,"BitSkim 0.3 - local file sharing",WA_Width,600,WA_Height,260-main_shift,WA_DragBar,TRUE,WA_DepthGadget,TRUE,WA_CloseGadget,TRUE,
         WA_Activate,TRUE,WA_IDCMP,IDCMP_CLOSEWINDOW|IDCMP_GADGETUP|IDCMP_REFRESHWINDOW|LISTVIEWIDCMP|STRINGIDCMP|IDCMP_MENUPICK,TAG_DONE);
     if(!window) return 0;
     if(!queue_menu_open())return 0;
@@ -370,7 +373,7 @@ int main(int argc,char **argv) {
             reload_pending=0;
         }
         if(quit_pending) break;
-        bs_tick(client);if(bs_completion_notice(client,&completion_serial) && completion_sound)DisplayBeep(NULL); transfers_observe(); redraw(); dialog_tick();
+        bs_tick(client);if(bs_completion_notice(client,&completion_serial) && completion_sound)DisplayBeep(NULL); transfers_observe(); aminotis_observe(); aminotis_poll(); redraw(); dialog_tick();
         while(window && (m=GT_GetIMsg(window->UserPort))) {
             menu_code=m->Code;
             cls=m->Class; id=(cls==IDCMP_GADGETUP && m->IAddress)?((struct Gadget *)m->IAddress)->GadgetID:0; GT_ReplyIMsg(m);
@@ -411,10 +414,10 @@ int main(int argc,char **argv) {
         if(theme_pending) { close_ui(); if(!open_ui()) { running=0; } theme_pending=0; }
         if(running && iconify_pending) { iconify_ui(); iconify_pending=0; }
         if(running && bs_status(client)->awaiting_decision) incoming();
-        /* Sleep until a socket, the window, Workbench, ARexx or a break signal
+        /* Sleep until a socket, the window, Workbench, ARexx, AmiNotis or a break signal
            needs attention (at most one second, for engine timers). */
         if(running && !quit_pending) {
-            ULONG wait=SIGBREAKF_CTRL_C|SIGBREAKF_CTRL_E,got;
+            ULONG wait=SIGBREAKF_CTRL_C|SIGBREAKF_CTRL_E|aminotis_signals(),got;
             if(window) wait|=1UL<<window->UserPort->mp_SigBit;
             if(app_port) wait|=1UL<<app_port->mp_SigBit;
             if(rexx_port) wait|=1UL<<rexx_port->mp_SigBit;
@@ -425,7 +428,7 @@ int main(int argc,char **argv) {
         }
     }
 cleanup:
-    async_ready=0; dialog_close();
+    async_ready=0; aminotis_close(); dialog_close();
     rexx_close();
     if(app_icon) RemoveAppIcon(app_icon);
     app_icon=NULL;

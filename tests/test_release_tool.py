@@ -1,6 +1,7 @@
 """Offline release publication tests: no real service or credential is used."""
 import importlib.util
 import json
+from urllib.parse import quote
 from pathlib import Path
 import subprocess
 import sys
@@ -26,7 +27,7 @@ class FakeGitHub:
             result = {'name': file.name, 'digest': 'sha256:' + release.digest(file), 'size': file.stat().st_size}
             self.assets[file.name] = result; return result
         if method == 'POST':
-            self.release = dict(body, id=42, html_url='https://github.com/team/app/releases/tag/v0.2',
+            self.release = dict(body, id=42, html_url='https://github.com/team/app/releases/tag/'+quote(body['tag_name'],safe=''),
                                 upload_url='https://uploads.github.com/repos/team/app/releases/42/assets{?name,label}')
             return self.release
         if method == 'PATCH': self.release.update(body); return self.release
@@ -52,7 +53,7 @@ class ReleaseTool(unittest.TestCase):
     def setup_release(self, folder):
         root = Path(folder); (root / 'outputs').mkdir()
         for name in ('first.zip', 'second.zip'): (root / 'outputs' / name).write_bytes(name.encode())
-        return root, {'version': '0.2', 'tag': 'v0.2', 'commit': 'c' * 40,
+        return root, {'version': '0.3', 'tag': 'v0.3', 'commit': 'c' * 40,
                       'github': 'https://github.com/team/app', 'gitlab': 'https://gitlab.example.com/group/nested/app',
                       'notes': 'Reviewed release notes',
                       'files': {p.name: release.digest(p) for p in (root / 'outputs').iterdir()}}
@@ -68,6 +69,21 @@ class ReleaseTool(unittest.TestCase):
             self.assertFalse(api.release['draft']); self.assertEqual(api.posts, 3)
             release.publish_repository('github', manifest, api, root)
             self.assertEqual(api.posts, 3)
+
+    def test_receipt_uses_final_url_after_draft_publication(self):
+        class ChangingURL(FakeGitHub):
+            def request(self,method,path,body=None,**kwargs):
+                result=super().request(method,path,body,**kwargs)
+                if method=='POST' and not kwargs.get('file'):
+                    self.release['html_url']='https://github.com/team/app/releases/tag/untagged-draft'
+                    return dict(self.release)
+                if method=='PATCH':
+                    self.release=dict(self.release,html_url='https://github.com/team/app/releases/tag/v0.3')
+                    return dict(self.release)
+                return result
+        with tempfile.TemporaryDirectory() as folder:
+            root,manifest=self.setup_release(folder)
+            self.assertEqual(release.publish_repository('github',manifest,ChangingURL(),root),'https://github.com/team/app/releases/tag/v0.3')
 
     def test_github_refuses_different_existing_asset(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -110,17 +126,17 @@ class ReleaseTool(unittest.TestCase):
             def git(*args):
                 return subprocess.run(['git', *args], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
             git('init', '-q'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Release Test')
-            (root / 'VERSION').write_text('0.2\n'); (root / '.gitignore').write_text('core/private.c\n')
+            (root / 'VERSION').write_text('0.3\n'); (root / '.gitignore').write_text('core/private.c\n')
             git('add', '.'); git('commit', '-qm', 'source')
             self.assertEqual(release.clean_commit(root), git('rev-parse', 'HEAD'))
-            (root / 'VERSION').write_text('0.3\n')
+            (root / 'VERSION').write_text('0.4\n')
             with self.assertRaisesRegex(ValueError, 'Commit all'): release.clean_commit(root)
             git('checkout', '--', 'VERSION'); (root / 'core').mkdir(); (root / 'core/private.c').write_text('uncommitted input')
             with self.assertRaisesRegex(ValueError, 'not committed'): release.clean_commit(root)
 
     def test_remote_annotated_tag_uses_peeled_commit(self):
-        with patch.object(release, 'run', return_value='object refs/tags/v0.2\ncommit refs/tags/v0.2^{}'):
-            self.assertEqual(release.remote_tag('https://gitlab.example.com/a/b', 'v0.2'), 'commit')
+        with patch.object(release, 'run', return_value='object refs/tags/v0.3\ncommit refs/tags/v0.3^{}'):
+            self.assertEqual(release.remote_tag('https://gitlab.example.com/a/b', 'v0.3'), 'commit')
 
     def test_plan_has_no_build_or_upload_side_effects(self):
         config = dict(release.DEFAULTS, env={'BITSKIM_SIGN_IDENTITY': 'Test Identity', 'BITSKIM_LINUX_INSTANCE': 'test-linux'})
@@ -134,15 +150,15 @@ class ReleaseTool(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root, manifest = self.setup_release(folder); manifest['source_sha256'] = 'hash'
             path = root / 'outputs/release/manifest.json'; path.parent.mkdir(); path.write_text(json.dumps(manifest))
-            with patch.object(release, 'clean_commit', return_value=manifest['commit']), \
-                 patch.object(release, 'source_hash', return_value='hash'), \
-                 patch.object(release, 'check_builds'), \
-                 patch.object(release, 'validate_notes'), \
-                 patch.object(release, 'check_source_archive'), \
-                 patch.object(release, 'inventory', return_value=manifest['files']), \
-                 patch.object(release, 'remote_tag', return_value='wrong'), \
-                 patch.object(release, 'API'), \
-                 patch.dict('os.environ', {'GITHUB_TOKEN': 'offline-test'}), \
+            with patch.object(release, 'clean_commit', return_value=manifest['commit']),\
+                 patch.object(release, 'source_hash', return_value='hash'),\
+                 patch.object(release, 'check_builds'),\
+                 patch.object(release, 'validate_notes'),\
+                 patch.object(release, 'check_source_archive'),\
+                 patch.object(release, 'inventory', return_value=manifest['files']),\
+                 patch.object(release, 'remote_tag', return_value='wrong'),\
+                 patch.object(release, 'API'),\
+                 patch.dict('os.environ', {'GITHUB_TOKEN': 'offline-test'}),\
                  patch.object(release, 'run') as run:
                 with self.assertRaisesRegex(ValueError, 'different commit'):
                     release.publish(['github'], True, root)
@@ -171,17 +187,17 @@ class IntegratedSettings(unittest.TestCase):
             root=Path(tmp)/'repo';root.mkdir();alias=Path(tmp)/'alias';alias.symlink_to(root,target_is_directory=True)
             def git(*args):subprocess.run(['git',*args],cwd=root,check=True,capture_output=True)
             git('init','-q');git('config','user.email','test@example.invalid');git('config','user.name','Test')
-            (root/'VERSION').write_text('0.2');git('add','.');git('commit','-qm','test')
+            (root/'VERSION').write_text('0.3');git('add','.');git('commit','-qm','test')
             self.assertEqual(release.clean_commit(alias),release.clean_commit(root))
     def test_source_confirmation_before_git(self):
         with patch.object(release,'clean_commit') as clean:
             with self.assertRaisesRegex(ValueError,'confirm-push'):release.push_source({},['gitlab'])
             clean.assert_not_called()
-    def test_manual_tag_exact(self):self.assertEqual(release.release_tag('0.2'),'0.2')
+    def test_manual_tag_exact(self):self.assertEqual(release.release_tag('0.3'),'0.3')
     def test_publication_standard_excludes_source_and_website(self):
-        files,sidecars=release.publication_assets(Path('.'),{'BitSkim-0.2-macOS-arm64.dmg':'a'*64,'BitSkim-0.2-source.zip':'b'*64,'BitSkim-0.2-website.zip':'c'*64,'SHA256SUMS':'d'*64})
-        self.assertEqual(set(files),{'BitSkim-0.2-macOS-arm64.dmg','BitSkim-0.2-macOS-arm64.dmg.sha256'})
-        self.assertEqual(sidecars['BitSkim-0.2-macOS-arm64.dmg.sha256'],('a'*64+'  BitSkim-0.2-macOS-arm64.dmg\n').encode())
+        files,sidecars=release.publication_assets(Path('.'),{'BitSkim-0.3-macOS-arm64.dmg':'a'*64,'BitSkim-0.3-source.zip':'b'*64,'BitSkim-0.3-website.zip':'c'*64,'SHA256SUMS':'d'*64})
+        self.assertEqual(set(files),{'BitSkim-0.3-macOS-arm64.dmg','BitSkim-0.3-macOS-arm64.dmg.sha256'})
+        self.assertEqual(sidecars['BitSkim-0.3-macOS-arm64.dmg.sha256'],('a'*64+'  BitSkim-0.3-macOS-arm64.dmg\n').encode())
 
 class SourceOnlyWorkflow(unittest.TestCase):
     def test_source_dry_run_does_not_push_or_resolve_tokens(self):
@@ -203,7 +219,7 @@ class InitialSourceCommit(unittest.TestCase):
             root=Path(tmp)/'source';root.mkdir();remote=Path(tmp)/'remote.git'
             subprocess.run(['git','init','--bare','-q',str(remote)],check=True)
             (root/'.gitignore').write_text('private.txt\n')
-            (root/'VERSION').write_text('0.2')
+            (root/'VERSION').write_text('0.3')
             (root/'private.txt').write_text('not-for-git')
             identity={'GIT_AUTHOR_NAME':'Release Test','GIT_AUTHOR_EMAIL':'test@example.invalid','GIT_COMMITTER_NAME':'Release Test','GIT_COMMITTER_EMAIL':'test@example.invalid'}
             with patch.dict('os.environ',identity),patch.object(release,'git_destination',return_value=str(remote)):
@@ -224,7 +240,7 @@ class InitialSourceCommit(unittest.TestCase):
     def test_second_nonempty_remote_prevents_first_local_commit(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);(root/'.gitignore').write_text('work/\n')
-            with patch.object(release,'git_destination',return_value='destination'),patch.object(release,'run',side_effect=['','commit refs/tags/0.2']):
+            with patch.object(release,'git_destination',return_value='destination'),patch.object(release,'run',side_effect=['','commit refs/tags/0.3']):
                 with self.assertRaisesRegex(ValueError,'already has Git history'):release.initialize_source({},['gitlab','github'],root)
             self.assertFalse((root/'.git').exists())
     def test_inaccessible_remote_does_not_initialize(self):
@@ -237,20 +253,20 @@ class InitialSourceCommit(unittest.TestCase):
 class ReleaseMessages(unittest.TestCase):
     def test_custom_initial_commit_message(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp);(root/'.gitignore').write_text('work/\n');(root/'VERSION').write_text('0.2')
+            root=Path(tmp);(root/'.gitignore').write_text('work/\n');(root/'VERSION').write_text('0.3')
             identity={'GIT_AUTHOR_NAME':'Test','GIT_AUTHOR_EMAIL':'test@example.invalid','GIT_COMMITTER_NAME':'Test','GIT_COMMITTER_EMAIL':'test@example.invalid'}
             original=release.run
             def commands(args,*a,**kw):
                 if args[1:3]==['ls-remote','--refs']:return ''
                 return original(args,*a,**kw)
             with patch.dict('os.environ',identity),patch.object(release,'run',side_effect=commands),patch.object(release,'git_destination',return_value='not-used'):
-                release.initialize_source({},['gitlab'],root,commit_message='BitSkim 0.2 source release')
+                release.initialize_source({},['gitlab'],root,commit_message='BitSkim 0.3 source release')
             message=original(['git','log','-1','--format=%s'],root,True)
-            self.assertEqual(message,'BitSkim 0.2 source release')
+            self.assertEqual(message,'BitSkim 0.3 source release')
     def test_publish_rejects_message_not_in_prepared_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);path=root/'outputs/release/manifest.json';path.parent.mkdir(parents=True)
-            path.write_text(json.dumps({'tag':'0.2','tag_message':'Original'}))
+            path.write_text(json.dumps({'tag':'0.3','tag_message':'Original'}))
             with self.assertRaisesRegex(ValueError,'Tag message differs'):release.publish(['gitlab'],True,root,tag_message='Different')
 
 class PrivateFiles(unittest.TestCase):

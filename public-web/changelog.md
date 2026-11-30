@@ -2,9 +2,23 @@
 
 Changes to the BitSkim public website. Application changes are recorded in the
 [app changelog](../CHANGELOG.MD). Website entries follow the corresponding app
-version; unreleased entries do not imply a website deployment.
+version; release dates describe bundled website source, while deployment is tracked separately.
 
-## 0.2 — Unreleased
+## 0.3 — 2026-11-30
+
+### Enhancements
+
+- Clarified implemented but unreleased 0.3 work and native port limits; mobile folder guidance no longer presents an old development version as current.
+
+- Added published-asset matching and client selection for the Windows 3.x setup ZIP; no download is invented before publication.
+- Added an accessible same-page connection guide tailored to the sending and receiving clients, covering encryption, NAT/discovery, mobile providers, filename limits and prototype restrictions.
+- Updated classic PowerPC Mac development status to the compiled MacTCP prototype while keeping its native-validation limit and unreleased status explicit.
+- Prepared the next website development cycle while keeping public download labels tied to published releases and the released 0.2 fallback identity.
+- Added a client chooser that filters validated published assets by operating system and processor, with manual client selection retained.
+- Added searchable same-page FAQ answers and short setup/troubleshooting guides using existing native client screenshots.
+- Added successful-fetch timestamps, cached-data failure notices, stable release history, checksum instructions and a separate upcoming 0.3 roadmap. Failed refreshes preserve the actual last-success timestamp.
+
+## 0.2 — 2026-11-27 (bundled source)
 
 ### Features
 

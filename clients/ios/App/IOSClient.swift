@@ -18,6 +18,9 @@ struct MobileHistory: Identifiable, Equatable {
 
 @MainActor final class IOSClient: ObservableObject {
     @Published var peers: [MobilePeer] = []
+    @Published var favorites: [MobilePeer] = []
+    @Published var preflightReport=""
+    @Published var preflightReady=false
     @Published var addresses: [String] = []
     @Published var status = "Open BitSkim to receive files."
     @Published var active = false
@@ -117,6 +120,7 @@ struct MobileHistory: Identifiable, Equatable {
                 throw messageError("Cannot start the local listener. Check Local Network permission and whether another BitSkim copy is open.")
             }
             engine = client
+            if bs_favorites_configure(client,support.appendingPathComponent("favorites.dat").path)==0 {self.error=String(cString:bs_user_error(client))}
             guard bs_trust_configure(client, trust.path) != 0, bs_security_configure(client, Int32(security), "") != 0 else {
                 throw messageError("Cannot initialize saved device identities and encryption.")
             }
@@ -183,6 +187,11 @@ struct MobileHistory: Identifiable, Equatable {
             return MobilePeer(deviceID: wireText(p.id), name: wireText(p.name), platform: wireText(p.platform), address: wireText(p.address), port: p.port)
         }
         if peers != next { peers = next }
+        let saved=(0..<Int(bs_favorite_count(client))).compactMap{index -> MobilePeer? in var p=BSPeer();guard bs_favorite_item(client,Int32(index),&p) != 0 else{return nil};return MobilePeer(deviceID:wireText(p.id),name:wireText(p.name),platform:wireText(p.platform),address:wireText(p.address),port:p.port)}
+        if favorites != saved {favorites=saved}
+        var preview=BSPreflightProgress();let present=bs_preflight_progress(client,&preview) != 0
+        let ready=present && preview.complete != 0 && preview.blocked==0;if preflightReady != ready{preflightReady=ready}
+        var preflight=[CChar](repeating:0,count:1024);if present{_ = bs_preflight_summary(client,&preflight,preflight.count)};let previewText=String(cString:preflight);if preflightReport != previewText{preflightReport=previewText}
         var buffer = [CChar](repeating: 0, count: 8192)
         _ = bs_diagnostics(client, &buffer, buffer.count); let report = String(cString: buffer)
         if diagnostics != report { diagnostics = report }
@@ -246,6 +255,15 @@ struct MobileHistory: Identifiable, Equatable {
     var retainedSerial: UInt { engine.map {bs_retained_serial($0)} ?? 0 }
     func removeRetainedFiles(_ reviewed: UInt) { guard let engine else{return};if bs_retained_remove(engine,reviewed)==0 {error=String(cString:bs_user_error(engine))};refreshRetainedFiles() }
     func closeRetainedFiles() { if let engine {bs_retained_close(engine)};retainedPhase=0;retainedItems=[];retainedReport="" }
+    func beginPreflight(_ incoming:MobileOffer,resume:Bool){guard incoming.count>0,matches(incoming.id),let engine else{return};preflightReady=false;if bs_preflight_begin(engine,received.path,resume ? 1:0)==0 {error=String(cString:bs_user_error(engine))}}
+    func previewEntry(_ index:Int,serial:UInt)->String{guard matches(serial),let engine else{return "Offer expired"};var item=BSPreflightItem();guard bs_preflight_item(engine,Int32(index),&item) != 0 else{return manifestName(index,serial:serial)+" · Checking…"};let flags=item.flags;let notes=[(BS_PREFLIGHT_RENAMED,"renamed"),(BS_PREFLIGHT_EXISTS,"existing"),(BS_PREFLIGHT_COLLISION,"possible name/case collision"),(BS_PREFLIGHT_SKIP,"skip"),(BS_PREFLIGHT_BLOCKED,"blocked")].compactMap{flags & UInt32($0.0) != 0 ? $0.1:nil};return wireText(item.source)+" → "+wireText(item.destination)+(notes.isEmpty ? "":" · "+notes.joined(separator:", "))}
+    func saveFavorite(_ peer:MobilePeer){guard let engine else{return};var saved=BSPeer()
+        func store<T>(_ value:String,_ field:inout T){withUnsafeMutableBytes(of:&field){buffer in for i in buffer.indices{buffer[i]=0};for (i,byte) in value.utf8.prefix(buffer.count-1).enumerated(){buffer[i]=byte}}}
+        store(peer.deviceID,&saved.id);store(peer.name,&saved.name);store(peer.platform,&saved.platform);store(peer.address,&saved.address);saved.port=peer.port
+        if bs_favorite_put(engine,&saved)==0 {error=String(cString:bs_user_error(engine))}
+    }
+    func saveFavorite(address:String){guard let target=ConnectionTarget(address) else{error="Enter an IPv4 address and valid port.";return};saveFavorite(MobilePeer(deviceID:"",name:target.address,platform:"Manual connection",address:target.address,port:target.port))}
+    func removeFavorite(_ peer:MobilePeer){guard let engine else{return};for index in 0..<Int(bs_favorite_count(engine)){var p=BSPeer();if bs_favorite_item(engine,Int32(index),&p) != 0 && wireText(p.address)==peer.address && p.port==peer.port && wireText(p.id)==peer.deviceID {if bs_favorite_remove(engine,Int32(index))==0 {error=String(cString:bs_user_error(engine))};return}}}
     func accept(_ incoming: MobileOffer, resumeExisting: Bool = false) {
         guard matches(incoming.id), let client = engine else { return }
         let success: Int32
@@ -267,6 +285,22 @@ struct MobileHistory: Identifiable, Equatable {
         else { trusted = true; otherCode = ""; error = nil }
     }
     func cancel() { if let client = engine { bs_cancel(client) }; offer = nil; tick() }
+    func supportReport(_ flags: UInt32) -> String {
+        guard let engine else{return ""};var bytes=[CChar](repeating:0,count:16384)
+        return bs_support_report(engine,flags,&bytes,bytes.count) != 0 ? String(cString:bytes) : ""
+    }
+    func recoveryReport() -> String {
+        guard let engine else{return ""};var bytes=[CChar](repeating:0,count:2048)
+        _ = bs_transfer_center(engine,&bytes,bytes.count);return String(cString:bytes)
+    }
+    func connectionGuide() -> String {
+        guard let engine else{return ""};var bytes=[CChar](repeating:0,count:2048)
+        _ = bs_connection_guide(engine,&bytes,bytes.count);return String(cString:bytes)
+    }
+    func testConnection(_ address: String, from local: String) {
+        guard let engine else{return}
+        if bs_network_test_from(engine,address,0,local)==0 {error=String(cString:bs_user_error(engine))};tick()
+    }
     func retryFailure() { guard let client=engine else{return};if bs_error_retry(client)==0 { error=String(cString:bs_user_error(client)) };tick() }
     func testFailureConnection() { guard let client=engine else{return};let address=wireText(bs_status(client)!.pointee.peer_address);if bs_network_test(client,address,0)==0 { error=String(cString:bs_user_error(client)) };tick() }
     func retry() { if let client = engine { bs_queue_continue(client) } }
@@ -288,7 +322,7 @@ struct MobileHistory: Identifiable, Equatable {
     func prepare(peer: MobilePeer) {
         guard review == nil, !active, !importing else { return }
         browseBeforeRecipient = false
-        invitationText=nil;destination = (peer.deviceID, peer.address, peer.port, peer.name); chooseFiles()
+        invitationText=nil;destination = (peer.deviceID.isEmpty ? nil:peer.deviceID, peer.address, peer.port, peer.name); chooseFiles()
     }
     func prepare(address: String) {
         guard let target = ConnectionTarget(address) else { error = "Enter an IPv4 address, optionally followed by :port."; return }

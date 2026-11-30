@@ -12,4 +12,4 @@ subprocess.run(['git','-C',str(source),'submodule','update','--init','--recursiv
 env=dict(os.environ);env['PATH']='/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/flex/bin:/opt/homebrew/opt/texinfo/bin:'+env['PATH'];env.setdefault('MAKEFLAGS','-j6');env.setdefault('CMAKE_POLICY_VERSION_MINIMUM','3.5')
 subprocess.run([str(source/'build-toolchain.bash'),'--no-68k','--no-carbon','--multiversal'],cwd=build,env=env,check=True)
 print('PowerPC compiler: '+str(build/'toolchain/bin/powerpc-apple-macos-gcc'))
-print('Networking interfaces are a separate prerequisite; run scripts/check-classic-mac.py.')
+print('Check open MacTCP interfaces with python3 scripts/check-classic-mac.py; build with python3 scripts/build-classic-mac.py.')

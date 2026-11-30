@@ -1,4 +1,4 @@
-/* BitSkim 0.2: native Windows 10 x64 desktop client. */
+/* BitSkim 0.3: native Windows 10 x64 desktop client. */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -94,7 +94,7 @@ static int S(int n) { return MulDiv(n,dpi,96); }
 static void text(HWND w,const wchar_t *s) { SetWindowTextW(w,s); }
 static int utf8(const wchar_t *s,char *out,int cap) { return WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,s,-1,out,cap,NULL,NULL)!=0; }
 static void utf16(const char *s,wchar_t *out,int cap) { if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s,-1,out,cap)) lstrcpynW(out,L"Unrepresentable text",cap); }
-static void error_box(HWND owner,const wchar_t *message) { MessageBoxW(owner,message,L"BitSkim 0.2",MB_OK|MB_ICONEXCLAMATION); }
+static void error_box(HWND owner,const wchar_t *message) { MessageBoxW(owner,message,L"BitSkim 0.3",MB_OK|MB_ICONEXCLAMATION); }
 static void core_error(void) { wchar_t message[512]; utf16(bs_user_error(client),message,512); error_box(main_window,message); }
 static int theme_for(HWND owner) { return (prefs_window && (owner==prefs_window || GetParent(owner)==prefs_window))?draft.theme:prefs.theme; }
 static HWND control(HWND parent,const wchar_t *cls,const wchar_t *label,DWORD style,int id) {
@@ -163,7 +163,7 @@ static void update_tray(void) {
     if(prefs.tray && !tray_added) {
         ZeroMemory(&tray_data,sizeof tray_data); tray_data.cbSize=sizeof tray_data; tray_data.hWnd=main_window; tray_data.uID=1;
         tray_data.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP; tray_data.uCallbackMessage=WM_TRAY; tray_data.hIcon=app_icon;
-        lstrcpynW(tray_data.szTip,L"BitSkim 0.2 - local file sharing",128); tray_added=Shell_NotifyIconW(NIM_ADD,&tray_data)!=FALSE;
+        lstrcpynW(tray_data.szTip,L"BitSkim 0.3 - local file sharing",128); tray_added=Shell_NotifyIconW(NIM_ADD,&tray_data)!=FALSE;
     } else if(!prefs.tray && tray_added) { Shell_NotifyIconW(NIM_DELETE,&tray_data); tray_added=0; }
 }
 static void show_main(void) { ShowWindow(main_window,SW_RESTORE); SetForegroundWindow(main_window); }
@@ -437,6 +437,7 @@ static void incoming_batch(void) {
         if(bs_transfer_serial(client)!=serial || !bs_status(client)->awaiting_decision)return;
         if(accept && (!utf8(folder,destination,sizeof destination) || (!recover && !bs_tools_space(main_window,client,destination,1,!automatic))))accept=0;
         if(bs_transfer_serial(client)!=serial || !bs_status(client)->awaiting_decision)return;
+        if(accept && !automatic && !collection_preview(main_window,client,destination,recover))accept=0;
         if(accept && !(recover?bs_accept_batch_resume(client,destination):bs_accept_batch(client,destination))){core_error();accept=0;}
     }
     if(!accept && bs_transfer_serial(client)==serial && bs_status(client)->awaiting_decision)bs_decline(client);
@@ -627,7 +628,7 @@ static void build_page(void) {
         page_control(L"STATIC",L"0 = Unlimited. File contents only; limits start with the next file. Receive caps require an updated sender.",0,0,170,198,370,86);
     } else {
         {wchar_t build[100];char value[80];sprintf(value,"Build %s",bs_build_id());utf16(value,build,100);page_control(L"STATIC",build,0,0,170,184,370,24);}
-        page_control(L"STATIC",L"BitSkim 0.2\r\n\r\nLocal file sharing for modern and retro computers.\r\n\r\nTCP/UDP 46440 - optional TLS",0,0,170,68,370,108);
+        page_control(L"STATIC",L"BitSkim 0.3\r\n\r\nLocal file sharing for modern and retro computers.\r\n\r\nTCP/UDP 46440 - optional TLS",0,0,170,68,370,108);
         page_control(L"BUTTON",L"github.com/retrocs-org/bitskim",WS_TABSTOP|BS_OWNERDRAW,PREF_GITHUB,170,212,370,28);
         page_control(L"BUTTON",L"bitskim.retrocs.org",WS_TABSTOP|BS_OWNERDRAW,PREF_WEBSITE,170,248,370,28);
         page_control(L"STATIC",L"MIT license; Catppuccin MIT notices included.",0,0,170,284,370,28);
@@ -845,7 +846,7 @@ static LRESULT CALLBACK main_proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         PAINTSTRUCT paint; RECT r,heading,sub; HDC dc=BeginPaint(w,&paint); const WinTheme *t=&win_themes[prefs.theme]; int h;
         GetClientRect(w,&r); FillRect(dc,&r,base_brush[prefs.theme]); h=MulDiv(r.bottom,96,dpi);
         DrawIconEx(dc,S(20),S(18),app_icon,S(32),S(32),0,NULL,DI_NORMAL);
-        heading=(RECT){S(64),S(12),r.right-S(124),S(56)}; SelectObject(dc,title_font); draw_text(dc,L"BitSkim 0.2",heading,t->text,DT_SINGLELINE|DT_VCENTER);
+        heading=(RECT){S(64),S(12),r.right-S(124),S(56)}; SelectObject(dc,title_font); draw_text(dc,L"BitSkim 0.3",heading,t->text,DT_SINGLELINE|DT_VCENTER);
         SelectObject(dc,font); sub=(RECT){S(20),S(62),r.right-S(20),S(88)}; draw_text(dc,L"Nearby computers   /   Drop a file onto a computer",sub,t->muted,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS);
         sub=(RECT){S(20),S(h-224),r.right-S(20),S(h-202)}; draw_text(dc,L"Or connect by IP address",sub,t->muted,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS);
         sub=(RECT){S(20),S(h-28),r.right-S(20),S(h-8)};
@@ -870,7 +871,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE previous,PWSTR command,int show) {
         if(ok) { bs_platform_cleanup(); ok=check_peer_view(); }
         return ok?0:1;
     }
-    mutex=CreateMutexW(NULL,FALSE,L"Local\\BitSkim0.2"); if(mutex && GetLastError()==ERROR_ALREADY_EXISTS) { error_box(NULL,L"BitSkim is already running. Check the notification area."); CloseHandle(mutex); return 1; }
+    mutex=CreateMutexW(NULL,FALSE,L"Local\\BitSkim0.3"); if(mutex && GetLastError()==ERROR_ALREADY_EXISTS) { error_box(NULL,L"BitSkim is already running. Check the notification area."); CloseHandle(mutex); return 1; }
     OleInitialize(NULL); InitCommonControlsEx(&common);
     if(!bs_platform_init()) { error_box(NULL,L"Windows networking could not be initialized."); return 1; }
     load_preferences();
@@ -878,7 +879,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE previous,PWSTR command,int show) {
     strcpy(config.id,prefs.id); strcpy(config.platform,"Windows"); config.port=BS_PORT; config.discovery_port=BS_PORT; config.visible=prefs.visible; config.receiving=prefs.receiving;
     client=bs_create(&config,engine_event,NULL); if(!client) { error_box(NULL,L"Cannot listen on port 46440. Close another BitSkim instance or check your firewall/network settings."); bs_platform_cleanup(); return 1; }
     {char store[BS_PATH_MAX+1],*slash;
-        if(utf8(ini_path,store,sizeof store)) {slash=strrchr(store,92);if(slash)strcpy(slash+1,"BSFOLD.DAT");bs_folders_configure(client,store);}
+        if(utf8(ini_path,store,sizeof store)) {slash=strrchr(store,92);if(slash)strcpy(slash+1,"BSFOLD.DAT");bs_folders_configure(client,store);if(slash){strcpy(slash+1,"BSFAV.DAT");bs_favorites_configure(client,store);}}
     }
     /* Load the persistent identity before any connection can initialize TLS. */
     {wchar_t directory[PATH_CAP];char path[PATH_CAP];wchar_t *leaf;
@@ -917,7 +918,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE previous,PWSTR command,int show) {
     }
     layout_main(); repaint(main_window); save_preferences();
     if(!prefs.start || !prefs.tray || !tray_added) show_main();
-    while(GetMessageW(&msg,NULL,0,0)>0) {
+    while(GetMessageW(&msg,NULL,0,0)>0) { if(bs_favorite_window && IsDialogMessage(bs_favorite_window,&msg))continue; if(bs_support_window && IsDialogMessage(bs_support_window,&msg))continue;
         if(bs_tools_window && IsDialogMessageW(bs_tools_window,&msg))continue;
         if(retained_window && IsDialogMessageW(retained_window,&msg))continue;
         if(prefs_window && IsDialogMessageW(prefs_window,&msg)) continue;

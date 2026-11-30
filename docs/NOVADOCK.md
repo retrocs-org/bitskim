@@ -1,4 +1,4 @@
-# NovaDock integration — BitSkim 0.2 / ARexx protocol 2
+# NovaDock integration — BitSkim 0.3 / ARexx protocol 2
 
 Project repository: [retrocs-org/bitskim](https://github.com/retrocs-org/bitskim). Website: [bitskim.retrocs.org](https://bitskim.retrocs.org).
 

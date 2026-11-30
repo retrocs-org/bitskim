@@ -1,4 +1,4 @@
-"""Persistent remembered-device trust between the actual 0.1 and 0.2 engines."""
+"""Persistent remembered-device trust between the actual 0.1/0.2 and 0.3 engines."""
 from pathlib import Path
 import hashlib,os,subprocess,sys,tempfile,unittest
 ROOT=Path(__file__).resolve().parents[1]
@@ -6,7 +6,8 @@ WORKER=r'''
 import ctypes as C,os,sys
 from pathlib import Path
 sys.path.insert(0,'tests')
-from test_release_interoperability import ReleaseInterop
+from test_release_interoperability import interop_case
+ReleaseInterop=interop_case(sys.argv[3])
 ReleaseInterop.setUpClass()
 t=ReleaseInterop('test_automatic_tls_both_directions');t.setUp()
 try:
@@ -47,17 +48,18 @@ class CrossReleaseTrust(unittest.TestCase):
   if subprocess.run(['git','rev-parse','--verify','0.1^{commit}'],cwd=ROOT,capture_output=True).returncode:self.skipTest('Tagged 0.1 checkout required')
   prefix=Path(os.environ.get('BITSKIM_OPENSSL_PREFIX',str(ROOT/'work/openssl-macos')))
   if not (prefix/'include/openssl/ssl.h').is_file():self.skipTest('OpenSSL development files required')
-  with tempfile.TemporaryDirectory() as folder:
-   root=Path(folder)
-   for name in ('old','new'):(root/name).mkdir(mode=0o700)
-   def run(stage):
-    result=subprocess.run([sys.executable,'-c',WORKER,str(root),stage],cwd=ROOT,capture_output=True,text=True,timeout=90)
-    self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertIn('PASS '+stage,result.stdout)
-   run('pair')
-   saved={name:hashlib.sha256((root/name/'identity.pem').read_bytes()).digest() for name in ('old','new')}
-   pins={str(p.relative_to(root)):p.read_bytes() for p in root.rglob('*.pin')};self.assertEqual(len(pins),2)
-   run('restart')
-   for name,digest in saved.items():self.assertEqual(hashlib.sha256((root/name/'identity.pem').read_bytes()).digest(),digest)
-   self.assertEqual({str(p.relative_to(root)):p.read_bytes() for p in root.rglob('*.pin')},pins)
-   run('plaintext')
-   (root/'new/identity.pem').unlink();run('changed')
+  for baseline in ('0.1','0.2'):
+   with self.subTest(baseline=baseline),tempfile.TemporaryDirectory() as folder:
+    root=Path(folder)
+    for name in ('old','new'):(root/name).mkdir(mode=0o700)
+    def run(stage):
+     result=subprocess.run([sys.executable,'-c',WORKER,str(root),stage,baseline],cwd=ROOT,capture_output=True,text=True,timeout=90)
+     self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertIn('PASS '+stage,result.stdout)
+    run('pair')
+    saved={name:hashlib.sha256((root/name/'identity.pem').read_bytes()).digest() for name in ('old','new')}
+    pins={str(p.relative_to(root)):p.read_bytes() for p in root.rglob('*.pin')};self.assertEqual(len(pins),2)
+    run('restart')
+    for name,digest in saved.items():self.assertEqual(hashlib.sha256((root/name/'identity.pem').read_bytes()).digest(),digest)
+    self.assertEqual({str(p.relative_to(root)):p.read_bytes() for p in root.rglob('*.pin')},pins)
+    run('plaintext')
+    (root/'new/identity.pem').unlink();run('changed')

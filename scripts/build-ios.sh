@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-[ "$(cat VERSION)" = 0.2 ] || { echo 'Version must remain 0.2.' >&2; exit 1; }
+[ "$(cat VERSION)" = 0.3 ] || { echo 'Version must remain 0.3.' >&2; exit 1; }
 usage() {
     echo 'Usage: scripts/build-ios.sh [iphoneos|iphonesimulator] [--multicast=off|on] [--run] [--device NAME_OR_ID] [--list-devices] [Xcode build settings...]'
     echo 'Default: multicast off; manual IPv4 sending and receiving remain available.'

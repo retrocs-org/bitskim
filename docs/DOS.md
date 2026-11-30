@@ -1,4 +1,4 @@
-# BitSkim 0.2 for DOS / mTCP
+# BitSkim 0.3 for DOS / mTCP
 
 Experimental 16-bit DOS client using Michael B. Brutman's mTCP library and the
 same BitSkim transfer engine/wire protocol as the other clients. This is a
@@ -227,3 +227,5 @@ All current builds advertise a versioned BXC1 network capability profile in disc
 Open F1 then T (or DIAGNOSTICS / HISTORY in CLI mode) for diagnostics, saved recent history and the Rename/Skip/Replace conflict policy. See [Transfer tools](TRANSFER-TOOLS.md) for filename mapping, verification and legacy-peer behavior. Native runtime validation is recorded separately.
 
 Folder transfers and disk-space prompts are described in [Transfer tools](TRANSFER-TOOLS.md). Space tags folders; F5 sends the selected folder, while Enter browses it. Native DOS runtime validation includes nested and empty folders in both directions.
+
+The macOS defaults use the shared compiler at `~/Development/tools/msdos/toolchain/open-watcom` and runner at `~/Development/tools/msdos/bin/dos-runner`. Override them with `--watcom` and `--runner` (or `WATCOM`/`DOS_RUNNER`). The copied DOS build inputs include the current core modules under DOS-safe short header names, and function segmentation keeps code segments below the 16-bit limit.

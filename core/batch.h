@@ -84,6 +84,7 @@ static int batch_destination(BSClient *c,const char *folder,char *path){
 static int accept_collection(BSClient *c,const char *folder,int resume_existing){BSBatchApproval *a;char path[BS_PATH_MAX+1];
     if(!c || !bs_batch_count(c) || !c->status.awaiting_decision || c->state!=DECISION || c->tx_count)return 0;
     if(!folder || !*folder || strlen(folder)>BS_PATH_MAX-300){set_error(c,BS_ERR_DESTINATION,"Choose a shorter destination folder");return 0;}
+    if(!preflight_accepts(c,folder,resume_existing))return 0;
     if(!resume_existing && !storage_check(c,folder,1))return 0;
     a=(BSBatchApproval *)calloc(1,sizeof *a);if(!a){set_error(c,BS_ERR_INTERNAL,"Not enough memory for approval");return 0;}
     memset(&c->recovery,0,sizeof c->recovery);if(resume_existing){c->recovery.phase=1;c->recovery.total=c->recovery.remaining=c->in_batch->files;}

@@ -17,7 +17,7 @@ class LinuxPackages(unittest.TestCase):
     def test_desktop_cli_archives_and_tamper_rejection(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / 'VERSION').write_text('0.2\n')
+            (root / 'VERSION').write_text('0.3\n')
             sources = ['docs/LINUX.md', 'docs/TRANSFERS.md', 'LICENSE',
                        'THIRD-PARTY-NOTICES.MD', 'assets/themes/CATPPUCCIN-LICENSE',
                        'assets/licenses/QRCODEGEN-LICENSE',
