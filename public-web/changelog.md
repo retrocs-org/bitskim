@@ -4,6 +4,12 @@ Changes to the BitSkim public website. Application changes are recorded in the
 [app changelog](../CHANGELOG.MD). Website entries follow the corresponding app
 version; release dates describe bundled website source, while deployment is tracked separately.
 
+## Unreleased
+
+### Enhancements
+
+- Restored separate client download cards as the primary download view, removed the operating-system/processor chooser, and kept automatic GitHub asset/checksum links. Release details now follow the cards, with Linux grouped under Available clients.
+
 ## 0.3 — 2026-11-30
 
 ### Enhancements

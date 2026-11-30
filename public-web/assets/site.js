@@ -1,23 +1,5 @@
 'use strict';
-// Progressive enhancement only: direct downloads and FAQ stay usable without JS.
-const chooser = document.querySelector('[data-chooser]');
-if (chooser) {
-  chooser.hidden = false;
-  const os = document.querySelector('#client-os');
-  const cpu = document.querySelector('#client-cpu');
-  const cards = [...chooser.querySelectorAll('[data-choice]')];
-  function filterClients() {
-    let count = 0;
-    for (const card of cards) {
-      card.hidden = !os.value || card.dataset.os !== os.value || (cpu.value && card.dataset.cpu !== cpu.value);
-      if (!card.hidden) count++;
-    }
-    document.querySelector('#chooser-status').textContent = !os.value ? 'Choose a system to see matching published downloads.' : `${count} matching published ${count === 1 ? 'download' : 'downloads'}.`;
-    chooser.querySelector('.chooser-help').hidden = !os.value || count !== 0;
-  }
-  os.addEventListener('change', filterClients);
-  cpu.addEventListener('change', filterClients);
-}
+// FAQ search enhances the standard collapsible answers.
 const faqSearch = document.querySelector('#faq-search');
 if (faqSearch) {
   document.querySelector('[data-faq-search]').hidden = false;

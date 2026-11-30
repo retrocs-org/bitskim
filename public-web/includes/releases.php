@@ -126,7 +126,7 @@ function bitskim_client_card(string $name, string $status, string $description, 
     echo '<article class="client-card"><div class="client-heading"><h3>' . bitskim_release_escape($name) . '</h3><span class="pill' . ($status === 'Available' ? '' : ' muted') . '">' . bitskim_release_escape($status) . '</span></div>';
     echo '<span class="client-version">' . (count($versions) === 1 ? 'Version ' : 'Versions ') . bitskim_release_escape(implode(' / ', $versions)) . (count($bundled) > 0 ? ' · fallback' : '') . '</span><p>' . bitskim_release_escape($description) . '</p><div class="client-links">';
     foreach ($downloads as $d) {
-        echo '<span><a href="' . bitskim_release_escape($d['url']) . '" download>' . bitskim_release_escape($d['label'] . (count($versions) > 1 ? ' · ' . $d['version'] : '')) . ' ↓</a>';
+        echo '<span><a href="' . bitskim_release_escape($d['url']) . '" download>' . bitskim_release_escape($d['label'] . (count($versions) > 1 ? ' · ' . $d['version'] : '')) . '</a>';
         if ($d['checksum'] !== null) echo ' <a class="checksum-link" href="' . bitskim_release_escape($d['checksum']) . '">SHA-256</a>';
         echo '</span>';
     }

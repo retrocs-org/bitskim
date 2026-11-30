@@ -48,11 +48,6 @@ class GitHubDownloads(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    code='$d=json_decode(stream_get_contents(STDIN),true);$p='+json.dumps(tmp+'/cache.json')+';bitskim_load_releases(function()use($d){return $d;},$p,1000);bitskim_load_releases(function(){return null;},$p,2000);$c=bitskim_load_releases(function(){return null;},$p,3000);echo json_encode($c);'
    result=json.loads(self.php(code,data));self.assertEqual(result['freshness']['last_success'],1000);self.assertTrue(result['freshness']['fetch_failed'])
- def test_chooser_only_uses_existing_validated_assets(self):
-  data=[release('0.2','2026-01-01',['BitSkim-0.2-macOS-arm64.dmg'])]
-  code='require '+json.dumps(str(ROOT/'public-web/includes/catalog-ui.php'))+';$c=bitskim_select_releases(json_decode(stream_get_contents(STDIN),true));echo json_encode(bitskim_chooser_choices($c));'
-  result=json.loads(self.php(code,data));self.assertEqual(len(result),1);self.assertEqual(result[0]['cpu'],'arm64');self.assertNotIn('Intel',result[0]['label'])
-  self.assertEqual(json.loads(self.php(code,[])),[])
  def test_render_uses_github_links_and_checksum(self):
   data=[release('0.2','2026-01-01',['BitSkim-0.2.lha','BitSkim-0.2.lha.sha256'])]
   html=self.php('$releaseCatalog=bitskim_select_releases(json_decode(stream_get_contents(STDIN),true));bitskim_client_card("AmigaOS","Available","Description",[["amiga-lha","LHA","downloads/BitSkim-0.2.lha"]]);',data)
@@ -72,8 +67,9 @@ class GitHubDownloads(unittest.TestCase):
   self.assertEqual(len(links),1);self.assertEqual(links[0][0],'linux-arm64')
 
  def test_win16_links_require_an_actual_published_setup_asset(self):
-  name='BitSkim-0.3-Windows3x-Setup.zip';code='require '+json.dumps(str(ROOT/'public-web/includes/catalog-ui.php'))+';$c=bitskim_select_releases(json_decode(stream_get_contents(STDIN),true));echo json_encode(bitskim_chooser_choices($c));'
-  self.assertEqual(json.loads(self.php(code,[])),[])
-  result=json.loads(self.php(code,[release('0.3','2026-11-29',[name,name+'.sha256'])]))
-  self.assertEqual(len(result),1);self.assertEqual(result[0]['os'],'win16');self.assertEqual(result[0]['cpu'],'8086')
-  self.assertTrue(result[0]['url'].endswith('/'+name));self.assertTrue(result[0]['checksum'].endswith('.sha256'))
+  name='BitSkim-0.3-Windows3x-Setup.zip'
+  code='$releaseCatalog=bitskim_select_releases(json_decode(stream_get_contents(STDIN),true));if(isset($releaseCatalog["clients"]["windows16-setup"]))bitskim_client_card("Windows 3.x","Experimental","Windows 3.1/3.11 with Winsock 1.1",[["windows16-setup","Setup ZIP",""]]);'
+  self.assertEqual(self.php(code,[]),'')
+  html=self.php(code,[release('0.3','2026-11-29',[name,name+'.sha256'])])
+  self.assertIn('class="client-card"',html);self.assertIn('Version 0.3',html)
+  self.assertIn('/'+name+'"',html);self.assertIn('/'+name+'.sha256"',html)
